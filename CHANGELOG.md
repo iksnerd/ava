@@ -5,8 +5,19 @@ entry is a summary rather than a record kept as it happened.
 
 ## [Unreleased]
 
+### Changed
+
+- `ava setup` and `ava setup-model` print download progress to stderr, a line every 10%.
+- `ava setup --skip-engine`, with or without `--check`, no longer needs `uv`.
+- `install.sh` prints the installed version and, after an upgrade, how to restart the engine.
+- The docs cover the app-only install: the bundled `ava` for Claude Code and the engine, and how to update the app.
+
 ### Fixed
 
+- `install.sh` and the install docs no longer tell you to run a bare `ava setup` that fails when `~/.local/bin` is not on `PATH`.
+- `install.sh` explains a failed latest-tag lookup instead of exiting silently.
+- `make uninstall` quits the menu bar app and fails, removing nothing, while the app or the engine is still running.
+- A summarized Claude Code finish message now keeps its closing question, word for word.
 - The Claude Code finish hook could read out the previous reply: it now speaks the one Claude Code passes to it, not the last one in the transcript file.
 
 ## [0.13.0] — 2026-12-25

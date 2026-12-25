@@ -136,7 +136,8 @@ a message behind.
 - A message under `stopMaxChars` is spoken verbatim.
 - A longer one is summarized by the local Ollama daemon
   (`http://127.0.0.1:11434`) when `llmSummary` is on, to roughly the cap's
-  spoken length.
+  spoken length. A question that ends the message is read after the summary,
+  word for word.
 - If summarization is off, fails or times out, the message is truncated at
   `stopMaxChars`, always keeping its last sentence.
 - With the cap unlimited, the full message is spoken and never truncated.

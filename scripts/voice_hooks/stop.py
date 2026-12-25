@@ -9,7 +9,7 @@ import argparse
 import sys
 
 from ollama_client import ollama_summarize
-from text import strip_markdown, truncate_keep_last_sentence
+from text import closing_question, strip_markdown, truncate_keep_last_sentence
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,9 +42,15 @@ def resolve_snippet(raw_text: str, args: argparse.Namespace) -> str:
     snippet = ""
     if args.llm_summary == "true":
         budget = args.unlimited_summary_budget_chars if unlimited else args.max_chars
+        # The question is read word for word after the summary, so the model
+        # is not given it: its paraphrase would be said as well.
+        question = closing_question(clean)
+        body = clean.removesuffix(question).rstrip() if question else clean
         snippet = ollama_summarize(
-            clean, budget, args.model, base_url=args.ollama_url, timeout=args.ollama_timeout
+            body, budget, args.model, base_url=args.ollama_url, timeout=args.ollama_timeout
         )
+        if snippet and question:
+            snippet = f"{snippet} {question}"
     if not snippet:
         # Summarization off/failed but "No limit" is set — honor it: full
         # text, never a truncation.

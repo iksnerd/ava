@@ -22,6 +22,16 @@ def strip_markdown(text: str) -> str:
     return " ".join(text.split())
 
 
+def closing_question(text: str) -> str:
+    """The last sentence of `text` if it asks something, otherwise "". It is the
+    part the listener has to act on, and summaries tend to drop it.
+    """
+    sentences = [s.strip() for s in _SEGMENTER.segment(text) if s.strip()]
+    if sentences and sentences[-1].endswith("?"):
+        return sentences[-1]
+    return ""
+
+
 def truncate_keep_last_sentence(text: str, max_chars: int) -> str:
     """Front-truncate `text` to fit `max_chars`, always keeping the text's
     true last sentence intact — a spoken snippet that silently drops its own
