@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync/atomic"
 	"syscall"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -123,6 +126,19 @@ func Execute() {
 		}
 		os.Exit(1)
 	}
+}
+
+// soundAnnotation is how whisper marks what it heard that was not speech:
+// [BLANK_AUDIO], (silence).
+var soundAnnotation = regexp.MustCompile(`\[[^\]]*\]|\([^)]*\)`)
+
+// hasWords reports whether a transcript holds anything that was said. Over
+// silence whisper returns a lone "." or an annotation rather than nothing.
+func hasWords(transcript string) bool {
+	spoken := soundAnnotation.ReplaceAllString(transcript, "")
+	return strings.ContainsFunc(spoken, func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsNumber(r)
+	})
 }
 
 // newTranscriber builds the STT client. Shared by the root command's dictation
@@ -313,7 +329,7 @@ func run(opts options) error {
 		return fmt.Errorf("transcription failed: %w", transcribeErr)
 	}
 
-	if text == "" {
+	if !hasWords(text) {
 		// Same reasoning as "no audio recorded": exiting 0 made a silent
 		// failure undetectable from outside.
 		return fmt.Errorf("no speech detected in the recording — it captured " +

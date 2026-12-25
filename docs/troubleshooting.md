@@ -16,7 +16,7 @@ by hand. If it still fails, check the input device in System Settings → Sound.
 ## `no speech detected`
 
 Cause: audio was captured but the transcriber found no words. Silence detection
-needs 2 seconds below a 3% threshold, so a noisy room can keep the recording
+needs 2 seconds below a 1% threshold, so a noisy room can keep the recording
 going longer than expected.
 
 Fix: speak after the audio cue, and check the input level in System Settings →

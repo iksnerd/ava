@@ -196,7 +196,9 @@ Set in `internal/audio` and `internal/recording`, not configurable at runtime:
 
 - **16kHz mono**, which is what whisper.cpp wants
 - **`norm -3`** peak normalisation, applied in the same `sox` call as capture
-- **2 seconds below a 3% threshold** ends the recording
+- **0.1 seconds above a 1% threshold** starts it, so faint noise before you speak
+  is not kept and does not start the countdown below
+- **2 seconds below a 1% threshold** ends the recording
 - **`--highpass-hz`** on `ava monitor` only. The flag defaults to `0`, which
   means "use the built-in default" of 80Hz; `0` does not disable it. It matters
   more for loopback capture than for a microphone, since loopback audio runs

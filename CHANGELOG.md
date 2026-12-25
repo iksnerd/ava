@@ -6,10 +6,16 @@ entry is a summary rather than a record kept as it happened.
 ## [Unreleased]
 
 ### Changed
+- The Raycast script runs silently so the text lands in the focused app, and running it again stops the recording.
 - **`Ava.dmg` opens to a designed window:** a background with an arrow from Ava to Applications, and a line saying how to open the unnotarized app. The volume name carries the version.
 - **The menu bar app uses the engine `ava setup` installs, also when built from a checkout.** It no longer records the checkout's path. After building from source, run `ava setup` to get the app speaking.
 - **`build-app.sh` no longer writes `bin/ava`** in the checkout, and the bundled `ava` is built with `-trimpath`.
 - **The Raycast script `make install-raycast` writes runs `~/.local/bin/ava`,** not the checkout's build, so run `make install-bin` or install a release first.
+
+### Fixed
+
+- Dictation waits until it hears a voice before counting the 2 seconds of quiet that end a recording, so a late or slow-starting microphone no longer cuts you off before you speak. The voice threshold is 1% instead of 3%, so quiet speech is heard.
+- Dictating silence no longer reports "Copied" or replaces the clipboard with a lone "." or `[BLANK_AUDIO]`; it says no speech was detected.
 
 ## [0.12.1] — 2026-11-24
 

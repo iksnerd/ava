@@ -46,6 +46,13 @@ func (r *Recorder) signal(sig syscall.Signal) {
 	}
 }
 
+// silenceEffects trims to the speech: recording starts at the first 0.1s above
+// 1% and stops after 2s below it (a MacBook microphone peaked at only 6% for
+// ordinary speech, too close to the old 3%). Both thresholds are the same on purpose: with
+// a lower one to start, faint noise began the stop countdown before anyone
+// had spoken.
+var silenceEffects = []string{"silence", "1", "0.1", "1%", "1", "2.0", "1%"}
+
 // NewRecorder creates a new audio recorder
 func NewRecorder(outputPath string, playSound bool) *Recorder {
 	return &Recorder{
@@ -55,8 +62,8 @@ func NewRecorder(outputPath string, playSound bool) *Recorder {
 }
 
 // Record starts recording with sox
-//   - Starts recording immediately (skip initial silence)
-//   - Stops after 2.0s of silence at 3% threshold, or when Stop is called
+//   - Waits for a voice: nothing is kept until the input passes 1%
+//   - Stops after 2.0s of silence at 1% threshold, or when Stop is called
 //     (the dictation's Ctrl+C), keeping what was captured
 //   - Peak-normalizes to -3dB before writing OutputPath
 //
@@ -85,8 +92,8 @@ func (r *Recorder) Record() error {
 	}
 
 	// Record with sox
-	cmd := exec.Command("sox", "-d", "-r", audio.SampleRateHz, "-c", audio.Channels, r.OutputPath,
-		"silence", "1", "0.01", "0.1%", "1", "2.0", "3%", "norm", "-3")
+	cmd := exec.Command("sox", append(append([]string{"-d", "-r", audio.SampleRateHz, "-c", audio.Channels, r.OutputPath},
+		silenceEffects...), "norm", "-3")...)
 
 	// Suppress sox output
 	closeSilence, err := procutil.Silence(cmd)

@@ -203,15 +203,27 @@ define RAYCAST_SCRIPT
 
 # @raycast.schemaVersion 1
 # @raycast.title Dictate with Ava
-# @raycast.description Dictate into the focused app, on-device
-# @raycast.mode fullOutput
-# @raycast.currentDirectoryPath
+# @raycast.description Dictate into the focused app, on-device. Run again to stop.
+# @raycast.mode silent
 # @raycast.icon 🎙️
 # @raycast.packageName Voice
 # @raycast.author iksnerd
 
-cd "$${RAYCAST_CURRENT_DIRECTORY_PATH:-$(abspath .)}" || exit 1
-exec $(INSTALL_BIN_DIR)/$(BINARY_NAME)
+# Raycast does not put Homebrew (sox, whisper-cli) on PATH.
+export PATH="$$PATH:/opt/homebrew/bin"
+pidfile="$${TMPDIR:-/tmp}/ava-dictate.pid"
+
+# A second run while recording stops it, and the first run transcribes.
+# The command must be bare ava, so a reused pid can never hit `ava mcp`.
+pid="$$(cat "$$pidfile" 2>/dev/null)"
+if [ -n "$$pid" ] && [ "$$(ps -p "$$pid" -o command= 2>/dev/null)" = "$(INSTALL_BIN_DIR)/$(BINARY_NAME)" ]; then
+    kill -INT "$$pid"
+    echo "⏹️ Stopping"
+    exit 0
+fi
+
+echo $$$$ > "$$pidfile"
+exec $(INSTALL_BIN_DIR)/$(BINARY_NAME) 2>&1
 endef
 export RAYCAST_SCRIPT
 
