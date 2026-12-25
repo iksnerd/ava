@@ -44,7 +44,7 @@ help:
 	@echo "  make status-engine      - Check if the mlx-engine Kokoro TTS server is running"
 	@echo "  make install-raycast    - Install a Raycast script for the installed ava (includes model setup)"
 	@echo "  make install-bin        - Install binary to ~/.local/bin (includes model setup)"
-	@echo "  make uninstall          - Remove the installed binaries, Raycast script and engine bundle"
+	@echo "  make uninstall          - Remove the installed binary, Raycast script and engine bundle"
 	@echo "  make clean              - Remove bin/ directory"
 	@echo ""
 
@@ -76,7 +76,7 @@ test:
 # model. See mlx-engine/tests/conftest.py.
 test-mlx-engine:
 	@echo "🧪 mlx-engine HTTP contract..."
-	@cd mlx-engine && uvx --with fastapi --with httpx --with pytest --with python-multipart \
+	@cd mlx-engine && uvx --with fastapi --with httpx --with pytest \
 		pytest tests/ -q -p no:warnings
 
 # realtime.py's pure parts — the high-pass filter and --device resolution — with
@@ -134,9 +134,6 @@ check-enginedist:
 release-snapshot:
 	@goreleaser release --snapshot --clean
 
-# The newest CHANGELOG.md section, for `goreleaser release --release-notes`.
-# The changelog is written by hand and is the release notes; GoReleaser's own
-# commit-list generator is disabled so the two cannot contradict each other.
 # Builds the menu bar app's .dmg from the checked-out tag and attaches it to
 # that tag's GitHub release, which CI has already published with the CLI.
 # Built here, not in CI: packaging runs build-app.sh, which also installs the
@@ -155,6 +152,9 @@ release-dmg:
 	rm -rf "$$tmp" && \
 	echo "✅ Attached Ava.dmg to $$tag"
 
+# The newest CHANGELOG.md section, for `goreleaser release --release-notes`.
+# The changelog is written by hand and is the release notes; GoReleaser's own
+# commit-list generator is disabled so the two cannot contradict each other.
 release-notes:
 	@awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2
 
@@ -233,8 +233,7 @@ install-raycast: setup-model
 	@printf '%s\n' "$$RAYCAST_SCRIPT" > $(RAYCAST_DIR)/whisper-transcribe.sh
 	@chmod +x $(RAYCAST_DIR)/whisper-transcribe.sh
 
-
-	@echo "✅ Installed all scripts to: $(RAYCAST_DIR)"
+	@echo "✅ Installed the script to: $(RAYCAST_DIR)"
 	@echo ""
 	@echo "Next steps:"
 	@echo "1. Open Raycast Settings (Cmd+,)"

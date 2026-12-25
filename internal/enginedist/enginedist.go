@@ -8,8 +8,8 @@
 // only has the binary, so `speak` silently degrades to the macOS `say` voice.
 //
 // What travels is small: about 600 KB of scripts, server.py and a uv.lock.
-// The 1.2 GB venv is resolved by `uv sync` at setup time and the 339 MB
-// Kokoro model is fetched by the server on first use, so neither is shipped.
+// At setup time `uv sync` resolves the 1.2 GB venv and the control script's
+// `fetch` downloads the 339 MB Kokoro model, so neither is shipped.
 //
 // The bundle mirrors the repo's own layout, with scripts/ and mlx-engine/ as
 // siblings, because mlx-engine-server.sh derives its root from its own
@@ -214,4 +214,49 @@ func Current(dir string) bool {
 	}
 	got, err := os.ReadFile(filepath.Join(dir, stampFile))
 	return err == nil && strings.TrimSpace(string(got)) == sum
+}
+
+// Remove takes out of dir what Materialize and the engine's own setup put
+// there: the bundled files, the Python environment, byte-code caches and the
+// stamp. Anything else stays, because DirEnv can name a folder that holds
+// other things. Directories go only once they are empty, dir included.
+func Remove(dir string) error {
+	dirs := []string{dir}
+	err := fs.WalkDir(bundle, "files", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel("files", path)
+		if err != nil || rel == "." {
+			return err
+		}
+		out := filepath.Join(dir, rel)
+		if d.IsDir() {
+			dirs = append(dirs, out)
+			for _, generated := range []string{".venv", "__pycache__"} {
+				if err := os.RemoveAll(filepath.Join(out, generated)); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		if err := os.Remove(out); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	})
+	if err == nil {
+		if err = os.Remove(filepath.Join(dir, stampFile)); os.IsNotExist(err) {
+			err = nil
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("remove engine bundle from %s: %w", dir, err)
+	}
+	// Deepest first. A directory that still holds something refuses, which is
+	// the point.
+	for i := len(dirs) - 1; i >= 0; i-- {
+		_ = os.Remove(dirs[i])
+	}
+	return nil
 }

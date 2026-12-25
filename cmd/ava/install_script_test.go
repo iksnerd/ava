@@ -19,6 +19,12 @@ import (
 // archive under its real name and a checksums.txt that names it.
 func fakeRelease(t *testing.T, version string) string {
 	t.Helper()
+	return fakeReleaseHolding(t, version, "ava")
+}
+
+// fakeReleaseHolding is fakeRelease with the archive's one file named member.
+func fakeReleaseHolding(t *testing.T, version, member string) string {
+	t.Helper()
 	dir := t.TempDir()
 	name := "ava_" + version + "_darwin_arm64.tar.gz"
 	f, err := os.Create(filepath.Join(dir, name))
@@ -28,7 +34,7 @@ func fakeRelease(t *testing.T, version string) string {
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	body := []byte("#!/bin/sh\necho ava " + version + "\n")
-	tw.WriteHeader(&tar.Header{Name: "ava", Mode: 0755, Size: int64(len(body))})
+	tw.WriteHeader(&tar.Header{Name: member, Mode: 0755, Size: int64(len(body))})
 	tw.Write(body)
 	tw.Close()
 	gz.Close()
@@ -139,6 +145,21 @@ func TestInstallScriptNextStepsWorkWhenBinDirIsNotOnPath(t *testing.T) {
 	}
 	if want := bin + "/ava engine stop && " + bin + "/ava engine start"; !strings.Contains(upgrade, want) {
 		t.Errorf("upgrade does not say %q:\n%s", want, upgrade)
+	}
+}
+
+// The ava already installed passes the version check, so an archive without
+// one must not reach it and report an upgrade that never happened.
+func TestInstallScriptFailsWhenTheArchiveHasNoAva(t *testing.T) {
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		t.Skip("install.sh only installs on Apple Silicon macOS")
+	}
+	bin := t.TempDir()
+	testutil.WriteExec(t, filepath.Join(bin, "ava"), "#!/bin/sh\necho ava 1.0.0\n")
+
+	out, err := runInstall(stubCurl(t, fakeReleaseHolding(t, "9.9.9", "README.md")), bin, "v9.9.9")
+	if err == nil || !strings.Contains(out, "no ava binary") {
+		t.Fatalf("err = %v, want the missing binary explained:\n%s", err, out)
 	}
 }
 

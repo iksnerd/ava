@@ -48,7 +48,7 @@ func modelURL(m whisperModel) string {
 }
 
 // newSetupModelCmd downloads one whisper.cpp model and nothing else. `setup`
-// does this for base.en as one of its three steps; this is the command to
+// does this for base.en among its other steps; this is the command to
 // reach for when the model is the only thing missing, or for the tiny and
 // small models, which `setup` does not fetch.
 func newSetupModelCmd() *cobra.Command {

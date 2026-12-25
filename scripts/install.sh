@@ -100,15 +100,18 @@ is_upgrade=false
 [ -e "$BIN_DIR/ava" ] && is_upgrade=true
 
 tar xzf "$archive" -C "$tmp"
+# Without this an upgrade leaves the old ava in place, and it passes the
+# version check below.
+if [ ! -f "$tmp/ava" ]; then
+    echo "❌ The release archive has no ava binary; nothing was installed."
+    exit 1
+fi
 mkdir -p "$BIN_DIR"
-for binary in ava; do
-    [ -f "$tmp/$binary" ] || continue
-    install -m 0755 "$tmp/$binary" "$BIN_DIR/$binary"
-    # Belt and braces: nothing above should have set quarantine, and if
-    # something did, the failure it causes is a silent kill with no message.
-    xattr -d com.apple.quarantine "$BIN_DIR/$binary" 2>/dev/null || true
-    echo "✅ Installed $binary to $BIN_DIR"
-done
+install -m 0755 "$tmp/ava" "$BIN_DIR/ava"
+# Belt and braces: nothing above should have set quarantine, and if
+# something did, the failure it causes is a silent kill with no message.
+xattr -d com.apple.quarantine "$BIN_DIR/ava" 2>/dev/null || true
+echo "✅ Installed ava to $BIN_DIR"
 
 if ! version_line="$("$BIN_DIR/ava" --version)"; then
     echo "❌ $BIN_DIR/ava was installed but does not run."

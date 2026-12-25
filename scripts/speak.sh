@@ -4,12 +4,10 @@
 #
 # Usage: speak.sh "text to speak" [voice]
 #
-# The entry point for the Claude Code hooks and the menu bar app. It used to
-# carry its own synthesis, fallback and player, a second copy of what
-# internal/speaker does; a stop fix made to one missed the other. Everything
-# past the mute check is now the Go speaker's.
+# The menu bar app's entry point. Everything past the mute check belongs to
+# internal/speaker: a second player here would miss fixes made to that one.
 #
-# Returns at once (`--async`), so it never stalls the hook that invoked it.
+# Returns at once (`--async`), so it never stalls its caller.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 TEXT="$1"
@@ -20,8 +18,7 @@ if [ -z "$TEXT" ]; then
     exit 1
 fi
 
-# `ava speak` warns on stderr while muted; a hook that fires on every turn
-# stays quiet instead.
+# `ava speak` warns on stderr while muted; stay quiet instead.
 if voice_is_muted; then
     exit 0
 fi

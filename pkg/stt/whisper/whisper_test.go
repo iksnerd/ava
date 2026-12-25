@@ -42,7 +42,6 @@ func TestTranscribeModelNotFound(t *testing.T) {
 
 	_, err := client.Transcribe(stt.Options{
 		AudioPath:     "/tmp/audio.wav",
-		OutputPath:    "/tmp/output.txt",
 		ContextPrompt: ".",
 		Language:      "en",
 	})
@@ -76,14 +75,12 @@ func TestTranscribeSuccess(t *testing.T) {
 	if err := os.WriteFile(audioPath, []byte("fixture audio"), 0644); err != nil {
 		t.Fatalf("write fixture audio: %v", err)
 	}
-	outputPath := filepath.Join(dir, "prompt.txt")
 	logPath := filepath.Join(dir, "whisper.log")
 	t.Setenv("WHISPER_LOG", logPath)
 
 	client := fixtureClient()
 	text, err := client.Transcribe(stt.Options{
 		AudioPath:     audioPath,
-		OutputPath:    outputPath,
 		ContextPrompt: "some context",
 		Language:      "bg",
 	})
@@ -102,14 +99,6 @@ func TestTranscribeSuccess(t *testing.T) {
 		if !strings.Contains(string(log), want) {
 			t.Errorf("whisper-cli invocation log = %q, want it to contain %q", log, want)
 		}
-	}
-
-	written, err := os.ReadFile(outputPath)
-	if err != nil {
-		t.Fatalf("read output file: %v", err)
-	}
-	if string(written) != "fixture transcription" {
-		t.Errorf("output file content = %q, want the trimmed transcript with no extra newline", written)
 	}
 }
 
@@ -173,45 +162,6 @@ func TestTranscribeTrimsWhisperCliOutput(t *testing.T) {
 	}
 }
 
-func TestTranscribeNoOutputPathSkipsWrite(t *testing.T) {
-	testutil.PrependPath(t, "testdata/bin")
-
-	dir := t.TempDir()
-	audioPath := filepath.Join(dir, "audio.wav")
-	os.WriteFile(audioPath, []byte("fixture audio"), 0644)
-
-	client := fixtureClient()
-	text, err := client.Transcribe(stt.Options{AudioPath: audioPath})
-	if err != nil {
-		t.Fatalf("Transcribe() error = %v", err)
-	}
-	if text != "fixture transcription" {
-		t.Errorf("text = %q, want %q", text, "fixture transcription")
-	}
-}
-
-// A failure writing OutputPath is documented as non-fatal: the
-// transcription itself already succeeded, so Transcribe should still
-// return the text (matching pkg/mlxengine's behavior).
-func TestTranscribeOutputWriteFailureIsNonFatal(t *testing.T) {
-	testutil.PrependPath(t, "testdata/bin")
-
-	dir := t.TempDir()
-	audioPath := filepath.Join(dir, "audio.wav")
-	os.WriteFile(audioPath, []byte("fixture audio"), 0644)
-
-	badOutputPath := filepath.Join(dir, "no-such-dir", "out.txt")
-
-	client := fixtureClient()
-	text, err := client.Transcribe(stt.Options{AudioPath: audioPath, OutputPath: badOutputPath})
-	if err != nil {
-		t.Fatalf("Transcribe() error = %v, want nil despite the bad OutputPath", err)
-	}
-	if text != "fixture transcription" {
-		t.Errorf("text = %q, want %q", text, "fixture transcription")
-	}
-}
-
 func TestTranscribeCommandFailure(t *testing.T) {
 	testutil.PrependPath(t, "testdata/bin-fail")
 
@@ -220,10 +170,7 @@ func TestTranscribeCommandFailure(t *testing.T) {
 	os.WriteFile(audioPath, []byte("fixture audio"), 0644)
 
 	client := fixtureClient()
-	_, err := client.Transcribe(stt.Options{
-		AudioPath:  audioPath,
-		OutputPath: filepath.Join(dir, "prompt.txt"),
-	})
+	_, err := client.Transcribe(stt.Options{AudioPath: audioPath})
 	if err == nil {
 		t.Fatal("expected an error when whisper-cli fails, got nil")
 	}

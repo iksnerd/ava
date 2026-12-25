@@ -3,8 +3,10 @@
 [← Back to the README](../README.md)
 
 Wires Claude Code's `Notification` and `Stop` hooks to speak through the local
-`mlx-engine` server, so you hear when Claude needs a decision or has finished a
-turn without watching the terminal.
+[`mlx-engine` server](../mlx-engine/README.md), so you hear when Claude needs a
+decision or has finished a turn without watching the terminal. `ava setup`
+installs the engine and it starts on demand; without it the hooks speak with
+macOS `say`.
 
 ## Setup
 
@@ -147,10 +149,3 @@ a message behind.
   `stopMaxChars`, always keeping its last sentence.
 - With the cap unlimited, the message is never truncated. With summaries on, one
   over 800 characters is still summarized.
-
-## Requires
-
-- `mlx-engine`, installed by `ava setup` and started on demand: see
-  `../mlx-engine/README.md`. Without it the hooks speak with macOS `say`.
-- [Ollama](https://ollama.com) running locally, only if `llmSummary` is
-  enabled (`ollama pull qwen2.5:3b` or whichever model `summaryModel` names).

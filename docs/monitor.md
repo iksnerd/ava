@@ -65,7 +65,7 @@ DE, RU, ZH, JA, IT, PT, NL, AR, HI, KO. For any other language use
 | --- | --- | --- |
 | `--device` | system default input | Audio input device, by name or index |
 | `--engine` | `voxtral` | `voxtral` (fast) or `whisper` (more languages) |
-| `--language` | auto | Language code, e.g. `de`. `--engine whisper` only |
+| `--language` | `en` | Language code, e.g. `de`. `--engine whisper` only; it does not auto-detect |
 | `--diarize` | off | Tag deltas with `[Speaker N]`. `--engine whisper` only. See the licence note below |
 | `--highpass-hz` | `0` (80Hz) | High-pass cutoff in Hz before STT. `0` selects the 80Hz default, not no filter |
 | `--stt-model` | per engine | Override the STT model id |

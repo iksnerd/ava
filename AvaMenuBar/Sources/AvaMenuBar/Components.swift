@@ -47,6 +47,16 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
+extension View {
+    /// A group of settings. A quiet fill, not glass: glass belongs on controls,
+    /// and glass on glass muddies both.
+    func panelCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 /// The small heading over a group of controls.
 struct SectionTitle: View {
     let title: String

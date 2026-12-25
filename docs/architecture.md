@@ -14,7 +14,7 @@ flowchart TB
         direction LR
         cli["ava<br/>CLI"]
         mcpc["MCP clients<br/>agents, Claude Code"]
-        hooks["Claude Code hooks<br/>scripts/*.sh"]
+        hooks["Claude Code hooks<br/>ava hooks"]
         app["Ava<br/>menu bar app"]
     end
 
@@ -42,6 +42,7 @@ flowchart TB
     mcpc ==> a11y
     a11y ==> speaker
     hooks ==> cli
+    app == "dictate, setup, update check" ==> cli
     app ==> speaksh
 
     speaker ==> mlx
@@ -84,6 +85,7 @@ flowchart TB
 | `internal/archtest/` | The import rules, as a test. |
 | `pkg/stt/`, `pkg/stt/whisper/`, `pkg/stt/captions/` | The transcription client shape, the whisper-cli wrapper, and SRT/WebVTT/JSON rendering. |
 | `pkg/mlx/` | The HTTP client for the Kokoro server. |
+| `pkg/stt/realtime/` | Runs `voxtral/realtime.py` for `ava monitor`. |
 | `mlx-engine/` | The Kokoro server (Python, `uv`). |
 | `internal/hooks/` | What the Claude Code hooks say, and their registration in `settings.json` (`ava hooks`). |
 | `scripts/` | `speak.sh`, `lib.sh` (the bash config reader), hand-offs to `ava hooks` (`hook-stop.sh`, `hook-notify.sh`), setup and the checks.|
@@ -152,6 +154,7 @@ Every variable the code reads. Most are test hooks that point a reader at a thro
 | `MLX_ENGINE_SCRIPT` | `internal/enginedist` (`ScriptEnv`) | Control script that `speak`'s implicit auto-start runs. See [the CLI reference](cli.md#engine-server) |
 | `AVA_ENGINE_DIR` | `internal/enginedist` | Where `ava setup` installs the engine bundle, and where auto-start looks for it |
 | `AVA_DOWNLOAD_BASE` | `cmd/ava/update.go` | Base URL `ava update` fetches `checksums.txt` and the archives from, instead of the GitHub release; `--source` wins over it |
+| `CLAUDE_CONFIG_DIR` | `internal/hooks` | Claude Code's settings directory, default `~/.claude` |
 | `AVA_BIN` | `scripts/install.sh` | Install directory, default `~/.local/bin` |
 | `MLX_ENGINE_PID_FILE` | `mlx-engine/server.py` | The pid file the server removes on idle exit. `scripts/mlx-engine-server.sh` sets it so the two cannot disagree; also a test hook |
 | `VOICECONFIG_PATH` | `internal/voiceconfig` | Test hook: the config file the Go reader loads |

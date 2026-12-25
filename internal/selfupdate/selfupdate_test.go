@@ -406,3 +406,35 @@ func TestArchiveForPicksTheArchiveOfThisOSAndArch(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckReportsANewerReleaseAndChangesNothing(t *testing.T) {
+	r := &release{tag: "v0.10.0", binary: newBinary}
+	opts, _ := serve(t, r)
+	opts.Current = "v0.9.0"
+
+	res, err := Check(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Available || res.From != "0.9.0" || res.To != "0.10.0" {
+		t.Errorf("Check = %+v, want 0.10.0 available over 0.9.0", res)
+	}
+	if got, _ := os.ReadFile(opts.Exe); string(got) != oldBinary {
+		t.Errorf("Check changed the binary: %q", got)
+	}
+	if len(r.hits) != 1 {
+		t.Errorf("requests = %v, want only the latest-release lookup", r.hits)
+	}
+}
+
+func TestCheckOfTheLatestOrASourceBuildOffersNothing(t *testing.T) {
+	for _, current := range []string{"v0.10.0", "v0.11.0", "dev", "v0.9.0-3-gabc1234"} {
+		opts, _ := serve(t, &release{tag: "v0.10.0", binary: newBinary})
+		opts.Current = current
+
+		res, err := Check(context.Background(), opts)
+		if err != nil || res.Available {
+			t.Errorf("Check(%s) = %+v, %v; want nothing available and no error", current, res, err)
+		}
+	}
+}

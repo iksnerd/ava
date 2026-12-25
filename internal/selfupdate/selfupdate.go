@@ -69,11 +69,31 @@ type Options struct {
 	Out          io.Writer
 }
 
-// Result says what Run did.
+// Result says what Run did, or what Check found.
 type Result struct {
-	From    string // the version that was running, without a leading v
-	To      string // the latest version found
-	Updated bool
+	From      string // the version that was running, without a leading v
+	To        string // the latest version found
+	Updated   bool
+	Available bool // Check: To is newer than From
+}
+
+// Check looks up the latest release and changes nothing. A build that is not
+// a release has nothing to compare with, so it is offered nothing and no
+// request is made.
+func Check(ctx context.Context, opts Options) (Result, error) {
+	opts = opts.withDefaults()
+	res := Result{From: strings.TrimPrefix(opts.Current, "v")}
+	current := releaseTag.FindStringSubmatch(opts.Current)
+	if current == nil {
+		return res, nil
+	}
+	latest, err := latestVersion(ctx, opts)
+	if err != nil {
+		return res, err
+	}
+	res.To = latest
+	res.Available = compareVersions(latest, current[1]) > 0
+	return res, nil
 }
 
 // Run updates opts.Exe to the latest release when that is newer than

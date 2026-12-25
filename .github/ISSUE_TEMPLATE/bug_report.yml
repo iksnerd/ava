@@ -35,6 +35,7 @@ body:
       label: How you installed it
       options:
         - Release binary (scripts/install.sh)
+        - Ava.dmg (menu bar app)
         - go install
         - From a checkout (make build / make install-bin)
     validations:

@@ -44,8 +44,10 @@ with `ava engine stop`, or `ava engine stop --keep-autostart` to stop it without
 disarming auto-start for the hooks (see [Engine server](#engine-server)). With no
 engine script to start, `speak` uses `say` and says so on stderr.
 
-Goes through the same mute switch, activity markers and playback lock as the
-voice hooks, so speech from different sources queues instead of overlapping.
+Speech goes through the same mute switch, activity markers and playback lock as
+the voice hooks, so speech from different sources queues instead of overlapping.
+While the menu bar app's global Mute is on, `speak` prints a notice and plays
+nothing.
 
 ```bash
 ava speak "build finished"
@@ -72,9 +74,6 @@ ava speak --out-dir scenes < script.txt        # a WAV per line, plus a manifest
 A script that needs more than `--out` can talk to the engine directly: see [the engine API](engine-api.md).
 
 `--out-dir` reads the script the way `speak` always does, from stdin or the arguments, and does not take a file name (`ava speak lines.txt` would say the words "lines.txt"), so use `< script.txt`. The manifest is a list of `{"line", "file", "text", "duration_ms", "segments"}`, where `line` is the line's number in the script with blank lines counted and `segments` are the caption times within that file. Everything is rendered before anything is written, so a failing line writes no files and the error names it. Files with the same names are overwritten, so regenerating a script replaces the old scenes.
-
-While the menu bar app's global Mute is on, `speak` prints a notice and plays
-nothing rather than reporting success.
 
 ```bash
 ava stop       # cancel speech from any source, including the hooks
@@ -149,55 +148,34 @@ curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh
 ava setup
 ```
 
-From a checkout, `bash scripts/install.sh [tag]` does the same. The step-by-step checklist is
-[getting-started.md](getting-started.md).
+From a checkout, `bash scripts/install.sh [tag]` does the same. Pass a tag to pin
+a version: `… | bash -s v0.6.2`. It verifies the checksum before extracting and
+installs `ava` to `~/.local/bin`; `AVA_BIN` overrides that. It uses `gh` when
+`gh` is installed and signed in, and plain `curl`, which needs no account,
+otherwise.
 
-`install.sh` fetches the release with `gh` when it is installed and signed in,
-and otherwise with a plain `curl`, which needs no account. A `gh` that is not
-signed in refuses even public downloads, so it is only used when signed in.
-Pass a tag to pin a version: `… | bash -s v0.6.2`. It verifies the checksum before extracting, and installs `ava`
-to `~/.local/bin`; `AVA_BIN` overrides that.
-
-**Use it rather than downloading the archive in a browser.** The binary is
-unsigned: signing for distribution needs a Developer ID certificate and
-notarization, which require a paid Apple Developer Program membership, and an
-Xcode "Apple Development" certificate is not a substitute; it signs cleanly
-and `spctl -a -t exec` still rejects the result.
-
-That only matters for a browser download, because macOS attaches
-`com.apple.quarantine` when a browser fetches a file and not when `curl` or
-`gh` does. If it is set:
-
-- **Extracting in a terminal does not launder it.** Quarantine survives
-  `tar xzf`.
-- **There is nothing to search for.** A quarantined unsigned binary run from a
-  shell is killed with exit 137 and prints nothing at all, and the GUI dialog
-  macOS shows offers **Move to Trash**, not Open. Getting past it means
-  System Settings → Privacy & Security → "Open Anyway", or simply:
-
-  ```bash
-  xattr -d com.apple.quarantine ava
-  ```
+Use it rather than a browser download: the binaries are unsigned, and macOS
+blocks a browser-downloaded copy. [Getting started](getting-started.md#3-install-ava)
+has the checklist and the way around that block.
 
 ## Setup
 
 ```bash
 ava setup                 # tools + speech model + Kokoro engine and its model
-ava setup --skip-engine   # dictation only: no uv, Kokoro engine or model (most of the ~1.7 GB)
+ava setup --skip-engine   # dictation only: no uv, Kokoro engine or model
 ava setup --no-warmup     # skip the closing warm-up
 ava setup --check         # what is still missing; installs nothing, exits 1 until done
 ava setup --check --json  # {"ok":bool,"missing":[...],"stale_engine":bool}
 ```
 
-The whole install is about 1.7 GB: the 141 MB whisper model, about 1.2 GB for
-the engine's Python environment and the 339 MB Kokoro model. Installs
-everything that is not the binary: `sox`, `whisper-cli` and `uv` via
-Homebrew, the whisper.cpp `base.en` model (~141 MB), the Kokoro TTS engine, and
-its model with every voice (339 MB), so speech needs no network afterwards.
-`--check` uses the same rules setup uses to skip a step; the menu bar app runs
-it at startup to decide whether to offer its Set up button.
-Each step is skipped when it is already done, so re-running is cheap, and
-re-running is how you refresh the engine after installing a newer binary.
+It installs everything that is not the binary, about 1.7 GB in all: `sox`,
+`whisper-cli` and `uv` via Homebrew, the whisper.cpp `base.en` model (~141 MB),
+the Kokoro TTS engine (about 1.2 GB of Python) and its model with every voice
+(339 MB), so speech needs no network afterwards. Each step is skipped when it is
+already done, so re-running is cheap, and re-running is how you refresh the
+engine after installing a newer binary. `--check` uses the same rules to decide
+what is done; the menu bar app runs it at startup to decide whether to offer its
+Set up button.
 
 When it finishes, setup warms the caches so your first real use is quick: one
 transcription of a second of silence, and, if the Kokoro engine is already
@@ -206,22 +184,18 @@ failure only prints a line. `--no-warmup` skips it; `--check` never runs it.
 After `ava update`, a running engine older than the new binary gets a one-line
 hint to restart it.
 
-`make setup` does the same things, but only from a checkout, which a downloaded
-binary does not have. The engine is carried inside the
-binary as ~600 KB of scripts, `server.py` and a `uv.lock`; the 1.2 GB of Python
-is resolved by `uv` at install time and the 339 MB Kokoro model is fetched at
-the end of setup (`mlx-engine-server.sh fetch`), so neither is shipped.
-
-It lands in `~/Library/Application Support/ava/engine/`, beside the config the
-CLI and the menu bar app already share. `AVA_ENGINE_DIR` overrides
-that, mainly so the install can be exercised against a throwaway directory.
+`make setup` does the same from a checkout. A downloaded binary carries the
+engine inside it (~600 KB of scripts, `server.py` and a `uv.lock`) and installs
+it into `~/Library/Application Support/ava/engine/`. `AVA_ENGINE_DIR` overrides
+that, mainly to exercise the install against a throwaway directory.
 
 **The install path has a length budget.** espeak-ng, which Kokoro phonemizes
 through, keeps its data path in a 160-byte buffer and truncates past it; the
 server then starts, loads the model and dies on a missing `phontab` against a
 path that names neither the length nor the directory. `setup` measures this up
 front and refuses rather than letting you find out after `uv` has resolved a
-gigabyte. The default uses 128 of the 160 bytes.
+gigabyte. With the default path that data path is 123 bytes plus the length of
+your username.
 
 Apple Silicon only for the engine step; on Intel it is skipped with a note, and
 speech uses the macOS `say` voice.
@@ -259,6 +233,19 @@ binary, so it updates with it.
 before it is released. Versions before the one that added `update` have to be
 installed by hand once.
 
+`ava update --check` only asks whether a newer release exists, and `--json`
+prints `{"current", "latest", "available"}`. A build made from source is never
+offered one.
+
+## Uninstall
+
+```bash
+ava uninstall          # list what would be removed; exits non-zero
+ava uninstall --yes    # remove it
+```
+
+See [uninstall.md](uninstall.md) for what it leaves in place.
+
 ## Engine server
 
 ```bash
@@ -273,36 +260,27 @@ ava engine stop --keep-autostart   # temporary stop; hooks stay armed
 These drive `scripts/mlx-engine-server.sh`, which owns the Python venv. The
 script is found in this order: `--script`, then `MLX_ENGINE_SCRIPT`, then
 `scripts/` under the working directory, then the bundle `ava setup` installed.
-Speech auto-start uses the same lookup, so the two always drive the same
-script. `make start-engine`,
-`make stop-engine` and `make status-engine` are thin wrappers around the same
+`make start-engine`, `make stop-engine` and `make status-engine` wrap the same
 three commands.
+
+The auto-start that `ava speak` or the MCP `speak` tool triggers when the server
+is down uses the same lookup, minus `--script`. A release install needs nothing
+extra. Set `MLX_ENGINE_SCRIPT` only to point an installed binary at a checkout's
+engine:
+
+```bash
+export MLX_ENGINE_SCRIPT="$HOME/src/ava/scripts/mlx-engine-server.sh"
+```
+
+With no script found, speech falls back to macOS `say` and says so on stderr.
 
 `stop` also disarms on-demand auto-start (`engineAutoStart` in the config), so
 the server stays stopped instead of the next hook bringing it back up; `start`
 re-arms it, and `stop` says which it did. See
 [`claude-code-voice-hooks.md`](claude-code-voice-hooks.md#settings).
 
-Use `stop --keep-autostart` when the stop is temporary: you started the engine
-to check on it and want the machine back as you found it. Without it, undoing a
-throwaway stop means starting the server again, which is the opposite of
-tidying up, and the setting it changed outlives the command: every later hook
-speaks through macOS `say` until something re-arms it.
-
-`--script` only covers the explicit `engine` commands. The **implicit**
-auto-start, the one `ava speak` or the MCP `speak` tool triggers when
-the server is down, looks in the same places, with an environment override
-first: `MLX_ENGINE_SCRIPT`, then
-`scripts/` under the working directory, then the bundle `ava setup`
-installed. A release install therefore needs nothing extra. Set
-`MLX_ENGINE_SCRIPT` only to point an installed binary at a checkout's engine:
-
-```bash
-export MLX_ENGINE_SCRIPT="$HOME/src/ava/scripts/mlx-engine-server.sh"
-```
-
-When none of them exists it falls back to macOS `say` rather than starting
-Kokoro, and says so on stderr.
+Use `stop --keep-autostart` when the stop is temporary. After a plain `stop`,
+every later hook speaks through macOS `say` until something re-arms auto-start.
 
 ## Claude Code hooks
 
@@ -341,21 +319,12 @@ each. `--voice` completes to the Kokoro voice ids.
 
 ## Why there is only one transcription engine
 
-`ava` transcribes with whisper.cpp and nothing else. A Voxtral engine behind
-mlx-engine's HTTP server was measured against it on the same 20-second sample
-and is not offered:
-
-| | whisper.cpp | Voxtral 4B via mlx-engine |
-|---|---|---|
-| Warm | **1.26s** | 17.0s |
-| Cold | same, no server | 126.7s, including a 108s model load |
-| Model on disk | 141MB | 2.9GB |
-| Peak memory | none held | ~4GB resident, 11GB while loading |
-| Transcript | near-identical | near-identical |
-
-Voxtral is used in `ava monitor`: that path streams, where the wrapper here
-transcribes a complete file per subprocess. See
-[`monitor.md`](monitor.md).
+`ava` transcribes with whisper.cpp and nothing else. Voxtral 4B served by
+mlx-engine was measured on the same 20-second sample and is not offered: 17.0s
+warm against 1.26s (126.7s cold), a 2.9GB model against 141MB, and about 4GB
+held in memory (11GB while loading), for a near-identical transcript. Voxtral is
+used in [`ava monitor`](monitor.md), which streams, where the wrapper here
+transcribes a complete file per subprocess.
 
 ## Context files
 
@@ -370,6 +339,9 @@ echo "Go, Golang, func, struct, goroutine, defer" > ~/.whisper-context
 echo "useEffect, useState, Redux, async, await" > app.whisper-context
 ava --context app.whisper-context
 ```
+
+Only dictation uses context: `ava transcribe` and the MCP `transcribe` tool read
+no context file.
 
 `ava` reads `~/.whisper-context` on its own. A file in the current directory is
 not picked up by name: pass it with `--context path/to/file`, which takes

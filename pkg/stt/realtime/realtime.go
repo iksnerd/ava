@@ -1,9 +1,7 @@
 // Package realtime wraps realtime.py, the Python/MLX realtime
 // transcription primitive under voxtral/, the same way pkg/stt/whisper
-// wraps whisper-cli. Used only by internal/monitor — a different,
-// independent thing from pkg/mlx (the HTTP client for ava
-// -engine voxtral): same underlying model family, different local
-// architecture. Don't confuse the two.
+// wraps whisper-cli. Used only by internal/monitor, and independent of
+// pkg/mlx, which is the HTTP client for mlx-engine's TTS.
 package realtime
 
 import (
@@ -104,8 +102,7 @@ func (s *Stream) Stop() error {
 
 // StreamRealtime starts realtime.py listening on opts.Device (or the default
 // microphone if empty) using opts.Engine. onDelta is called for every event
-// on its stdout until Stop is called or the process exits on its own. Unlike
-// Transcribe, this is a long-lived subprocess, not a one-shot call.
+// on its stdout until Stop is called or the process exits on its own.
 func (c *Client) StreamRealtime(opts RealtimeOptions, onDelta func(RealtimeDelta)) (*Stream, error) {
 	if err := c.checkPython(); err != nil {
 		return nil, err

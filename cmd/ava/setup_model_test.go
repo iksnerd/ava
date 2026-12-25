@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/iksnerd/ava/internal/testutil"
 )
 
 // fakeModel serves body from a local server and describes it the way
@@ -146,5 +148,21 @@ func TestSetupModelIsRegisteredAndValidatesTheModel(t *testing.T) {
 	err := root.Execute()
 	if err == nil || !strings.Contains(err.Error(), "invalid model") {
 		t.Fatalf("setup-model --model large: err = %v, want it rejected before any download", err)
+	}
+}
+
+// `make setup-model` downloads base.en with its own copy of the pin, since a
+// checkout may have no ava built yet.
+func TestSetupModelScriptPinsTheSameBaseModel(t *testing.T) {
+	script := string(testutil.RepoFile(t, "scripts", "setup-model.sh"))
+	for _, want := range []string{
+		modelDirRel,
+		whisperModels["base"].file,
+		`MODEL_REVISION="` + whisperModelRevision + `"`,
+		`MODEL_SHA256="` + whisperModels["base"].sha256 + `"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("scripts/setup-model.sh does not have %s, which `ava setup-model` uses", want)
+		}
 	}
 }

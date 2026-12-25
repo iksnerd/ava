@@ -10,8 +10,16 @@ struct VoiceSection: View {
 
             HStack(spacing: 8) {
                 Picker("Voice", selection: $settings.config.voice) {
-                    ForEach(KokoroVoice.english, id: \.self) { voice in
-                        Text(voice).tag(voice)
+                    ForEach(KokoroVoice.groups, id: \.prefix) { group in
+                        Section(group.title) {
+                            ForEach(KokoroVoice.english.filter { $0.hasPrefix(group.prefix) }, id: \.self) { voice in
+                                Text(KokoroVoice.name(voice)).tag(voice)
+                            }
+                        }
+                    }
+                    // A voice set by hand in config.json still has to show.
+                    if !KokoroVoice.english.contains(settings.config.voice) {
+                        Text(settings.config.voice).tag(settings.config.voice)
                     }
                 }
                 .labelsHidden()
@@ -24,9 +32,9 @@ struct VoiceSection: View {
                         .accessibilityHidden(true)
                 }
                 .glassButton()
-                .accessibilityLabel("Preview \(settings.config.voice) voice")
+                .accessibilityLabel("Preview \(KokoroVoice.name(settings.config.voice)) voice")
                 .disabled(settings.config.muted)
-                .help(settings.config.muted ? "Unmute to preview a voice" : "Preview \(settings.config.voice)")
+                .help(settings.config.muted ? "Unmute to preview a voice" : "Preview \(KokoroVoice.name(settings.config.voice))")
             }
 
             SliderRow(
@@ -54,6 +62,6 @@ struct VoiceSection: View {
 
     private func previewVoice() {
         settings.saveNow()
-        Speech.speak("This is the \(settings.config.voice) voice.", voice: settings.config.voice)
+        Speech.speak("This is the \(KokoroVoice.name(settings.config.voice)) voice.", voice: settings.config.voice)
     }
 }

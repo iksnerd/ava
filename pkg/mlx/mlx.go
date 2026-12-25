@@ -1,10 +1,6 @@
 // Package mlx is an HTTP client for the local mlx-engine server
 // (../../mlx-engine/), which runs Kokoro TTS on-device via MLX.
-//
-// It used to speak to that server's STT half too, behind --engine voxtral.
-// That was removed after measuring it: on the same 20s sample whisper.cpp
-// took 1.26s against Voxtral's 17s warm and 127s cold, for a near-identical
-// transcript. One-shot transcription is pkg/stt/whisper's job now.
+// The server is TTS only; one-shot transcription is pkg/stt/whisper's job.
 //
 // Not to be confused with pkg/stt/realtime, an independent client that shells
 // out to voxtral/realtime.py for internal/monitor. Voxtral still earns its
@@ -34,10 +30,10 @@ type Client struct {
 // DefaultServerURL is where mlx-engine binds. Exported because every command
 // that takes a --server-url flag has to name this default in its help text,
 // and three commands each spelling the port produced three help strings that
-// would have lied the moment the default moved. mlx-engine/server.py,
-// mlx-engine/Makefile and scripts/mlx-engine-server.sh spell it too — those
-// are pinned by TestDefaultServerURLMatchesEngine rather than shared, since
-// Go cannot hand a constant to Python or bash.
+// would have lied the moment the default moved. It is generated from
+// internal/protocol/protocol.json, as is the copy mlx-engine and its control
+// script read. mlx-engine/Makefile spells the port by hand, and
+// TestUngeneratedPortSpellingAgreesWithTheConstant pins it.
 const DefaultServerURL = protocol.EngineURL
 
 // NewClient creates a new mlx-engine HTTP client.
@@ -80,8 +76,7 @@ type TimedSpeech struct {
 
 // Speak synthesizes text with the server's Kokoro TTS and returns the raw
 // WAV bytes. Playback is the caller's problem — see internal/speaker, which
-// wraps this with the mute/activity-marker/playback-lock protocol that
-// scripts/speak.sh established.
+// wraps this with the mute/activity-marker/playback-lock protocol.
 func (c *Client) Speak(ctx context.Context, opts SpeakOptions) ([]byte, error) {
 	return c.post(ctx, "/speak", opts)
 }
@@ -118,8 +113,8 @@ func (c *Client) post(ctx context.Context, path string, opts SpeakOptions) ([]by
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	// Longer than Transcribe's 30s: a whole article read aloud in one call
-	// is a legitimate request, and the server synthesizes synchronously.
+	// Long because a whole article read aloud in one call is a legitimate
+	// request, and the server synthesizes synchronously.
 	client := &http.Client{Timeout: 300 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {

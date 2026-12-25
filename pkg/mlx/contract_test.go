@@ -3,6 +3,7 @@ package mlx
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -136,5 +137,22 @@ func TestEngineAPIDocNamesEveryRequestFieldAndTheProtocol(t *testing.T) {
 	}
 	if !strings.Contains(doc, protocol.EngineProtocol) {
 		t.Errorf("docs/engine-api.md does not name the protocol %q", protocol.EngineProtocol)
+	}
+}
+
+// server.py forbids unknown fields, so a field the Go client sends and the
+// server lacks is a 422, which the speaker hides by falling back to `say`.
+func TestEverySpeakFieldSentIsOneTheServerAccepts(t *testing.T) {
+	server := string(testutil.RepoFile(t, "mlx-engine", "server.py"))
+	cls := regexp.MustCompile(`(?s)class SpeakRequest\(BaseModel\):(.*?)\n\nclass `).FindStringSubmatch(server)
+	if cls == nil {
+		t.Fatal("server.py no longer has a SpeakRequest class")
+	}
+	sent := reflect.TypeOf(SpeakOptions{})
+	for i := range sent.NumField() {
+		name, _, _ := strings.Cut(sent.Field(i).Tag.Get("json"), ",")
+		if !regexp.MustCompile(`(?m)^    ` + regexp.QuoteMeta(name) + `: `).MatchString(cls[1]) {
+			t.Errorf("SpeakOptions sends %q, which SpeakRequest does not accept", name)
+		}
 	}
 }

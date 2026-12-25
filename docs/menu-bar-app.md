@@ -77,6 +77,8 @@ To change the voice, speed or volume, see the [app's own README](../AvaMenuBar/R
 
 ## Updating the app
 
+When a newer release exists, the panel says so and shows a **Download** link.
+
 1. Quit Ava: click the waveform, then **⋯**, then **Quit**.
 2. Download the new [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg),
    drag Ava onto Applications and choose **Replace**.

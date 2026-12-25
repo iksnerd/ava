@@ -30,9 +30,8 @@ go_files="$(staged '*.go')"
 py_files="$(staged '*.py')"
 # Scripts count for the Go and Python suites too: tests in both read or run
 # them (engine_test.go, the voiceconfig contract, mlx-engine's test_server.py).
-# Gating those suites on their own language let a scripts-only commit land
-# with no test run at all.
 sh_files="$(staged '*.sh' '.githooks/*')"
+voxtral_files="$(staged 'voxtral/')"
 
 fail=0
 step() {
@@ -56,13 +55,18 @@ if [ -n "$go_files$sh_files" ]; then
     step "go test"      bash -c "cd '$SNAP' && go test -count=1 ./..."
 fi
 
-if [ -n "$py_files$sh_files" ]; then
+if [ -n "$py_files$sh_files$voxtral_files" ]; then
     if command -v uvx >/dev/null 2>&1; then
         if [ -n "$py_files" ]; then
             step "ruff check"  bash -c "cd '$SNAP' && uvx ruff check mlx-engine/ voxtral/"
             step "ruff format" bash -c "cd '$SNAP' && uvx ruff format --check mlx-engine/ voxtral/"
         fi
-        step "mlx-engine tests" bash -c "cd '$SNAP' && make -s test-mlx-engine"
+        if [ -n "$py_files$sh_files" ]; then
+            step "mlx-engine tests" bash -c "cd '$SNAP' && make -s test-mlx-engine"
+        fi
+        if [ -n "$voxtral_files" ]; then
+            step "voxtral tests" bash -c "cd '$SNAP' && make -s test-voxtral"
+        fi
     else
         echo "  – ruff and Python tests skipped (uvx not installed)"
     fi
@@ -71,8 +75,7 @@ fi
 # A syntax error in any script, checked on every commit: it costs milliseconds.
 step "bash -n scripts" bash -c "cd '$SNAP' && for f in \$(git -C '$REPO' ls-files '*.sh') .githooks/pre-commit; do [ -f \"\$f\" ] && bash -n \"\$f\" || exit 1; done"
 
-# Cheap, and it has caught two real bugs. Runs on every commit, not just Go ones,
-# because a hardcoded path is as likely to land in a script or a doc.
+# Runs on every commit, not just Go ones, because a hardcoded path is as likely to land in a script or a doc.
 step "no hardcoded home dirs" bash -c "cd '$SNAP' && bash scripts/check-portable-paths.sh >/dev/null"
 step "portable filenames" bash -c "cd '$SNAP' && bash scripts/check-filenames.sh >/dev/null"
 step "protocol constants current" bash -c "cd '$SNAP' && go run ./internal/protocol/gen -check >/dev/null"

@@ -11,9 +11,11 @@ you have something to report and how to reach you, with no details.
 
 ## What this project is, in security terms
 
-There is no server, no account, and no telemetry. Everything runs as your user
-on your machine: a Go CLI, a Swift menu bar app, and a local HTTP server bound
-to `127.0.0.1`. Nothing is transmitted anywhere.
+There is no hosted service, no account, and no telemetry. Everything runs as your
+user on your machine: a Go CLI, a Swift menu bar app, and a local HTTP server
+bound to `127.0.0.1`. No audio or text leaves it. The network is used to download
+tools, models and releases, including the menu bar app's daily check for a newer
+release on GitHub.
 
 The attack surface is local: the tool records audio, can synthesise keystrokes
 and can read other applications' accessibility trees. Points to know:

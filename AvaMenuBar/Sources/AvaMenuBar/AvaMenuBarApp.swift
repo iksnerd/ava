@@ -7,6 +7,7 @@ struct AvaMenuBarApp: App {
     @StateObject private var settings = VoiceSettings()
     @StateObject private var activity = SpeechActivityMonitor()
     @StateObject private var dictation = DictationController()
+    @StateObject private var updates = UpdateChecker()
 
     var body: some Scene {
         MenuBarExtra {
@@ -14,6 +15,7 @@ struct AvaMenuBarApp: App {
                 .environmentObject(settings)
                 .environmentObject(activity)
                 .environmentObject(dictation)
+                .environmentObject(updates)
         } label: {
             Label("Ava", systemImage: menuBarIcon)
         }
@@ -29,8 +31,8 @@ struct AvaMenuBarApp: App {
     }
 }
 
-/// Running as a bare SPM executable (no Info.plist/LSUIElement), so hide the
-/// Dock icon in code instead — this is what actually makes it a menu bar app.
+/// `swift run` has no Info.plist/LSUIElement, so the Dock icon is hidden in
+/// code too.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let speechService = SpeechService()
 

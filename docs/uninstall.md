@@ -6,29 +6,42 @@ What each install path leaves on disk, and how to remove it.
 
 ## The quick part
 
-If you added the Claude Code hooks, run `ava hooks uninstall` first (see
-[Claude Code](#claude-code)).
+With `ava` installed, one command lists what it would remove, and `--yes`
+removes it:
 
 ```bash
-make uninstall
+ava uninstall          # list only
+ava uninstall --yes
 ```
 
-From a checkout, this quits the menu bar app, stops the Kokoro server and
-deletes what only this project uses. It stops with an error, removing nothing,
-if either is still running. It deletes:
+It removes ava's Claude Code hooks, the engine bundle and its Python
+environment, the Raycast script (if it runs this `ava`) and the `ava` binary. It
+stops the Kokoro server first and removes nothing if the server will not stop.
+It leaves the speech models, `config.json`, `Ava.app`, the MCP registration and
+permission grants: see [The rest](#the-rest).
+
+If the `ava` you run is a symlink, only the link is removed. The program it
+points to (a checkout build, Homebrew's or the app's) stays, and the command
+names it.
+
+If you installed only the menu bar app, run it from inside the app, before you
+delete the app. The app keeps its own copy of `ava`:
+
+```bash
+/Applications/Ava.app/Contents/Resources/ava uninstall --yes
+```
+
+From a checkout, `make uninstall` quits the menu bar app, stops the Kokoro server
+and stops with an error, removing nothing, if either is still running. It does
+not remove the hooks, so run `ava hooks uninstall` first (see
+[Claude Code](#claude-code)). It deletes:
 
 - `~/.local/bin/ava`
 - `~/raycast-scripts/whisper-transcribe.sh`
 - `~/Library/Application Support/ava/engine/`, the engine bundle and its
   ~1.2 GB Python environment that `ava setup` installs
 
-It leaves the rest to you, because other tools may share it or you may want to
-keep it. It prints the same list as below when it is done.
-
-Without a checkout, delete those paths by hand; stop the server first with
-`ava engine stop`. If you installed only the menu bar app, that is
-`/Applications/Ava.app/Contents/Resources/ava engine stop`, run before you
-delete the app.
+It prints what it leaves when it is done.
 
 ## The rest
 

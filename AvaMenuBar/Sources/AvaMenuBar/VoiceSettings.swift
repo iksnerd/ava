@@ -12,8 +12,8 @@ struct VoiceConfig: Codable, Equatable {
     var notifyMaxChars: Int = 500
     var llmSummary: Bool = false
     // False once the user has explicitly stopped the mlx-engine server
-    // (Stop below, or `ava engine stop`) — until they explicitly
-    // start it again, this tells speak.sh's on-demand auto-start (hooks)
+    // (the panel's Stop, or `ava engine stop`) — until they explicitly
+    // start it again, this tells speech's on-demand auto-start
     // not to silently bring the server back up. Flipped by
     // scripts/mlx-engine-server.sh itself (see config_set_bool in lib.sh),
     // not by this app directly — ServerController.stop()/start() just run
@@ -75,9 +75,20 @@ enum KokoroVoice {
         "bf_alice", "bf_emma", "bf_isabella", "bf_lily",
         "bm_daniel", "bm_fable", "bm_george", "bm_lewis",
     ]
+
+    /// An id is accent, gender, underscore, name: the picker shows the name
+    /// and groups by the rest.
+    static let groups: [(title: String, prefix: String)] = [
+        ("American · Female", "af_"), ("American · Male", "am_"),
+        ("British · Female", "bf_"), ("British · Male", "bm_"),
+    ]
+
+    static func name(_ id: String) -> String {
+        guard let underscore = id.firstIndex(of: "_") else { return id }
+        return id[id.index(after: underscore)...].capitalized
+    }
 }
 
-@MainActor
 /// What a save writes. It used to encode the whole struct, which froze every
 /// default into config.json the first time any slider moved, so a later
 /// change to voice-defaults.json (documented as the single source of truth)
@@ -104,6 +115,7 @@ enum ConfigWrite {
     }
 }
 
+@MainActor
 final class VoiceSettings: ObservableObject {
     @Published var config: VoiceConfig {
         didSet {

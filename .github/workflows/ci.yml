@@ -124,7 +124,6 @@ jobs:
           fi
           echo "release notes: $(wc -l < /tmp/release-notes.md) lines"
 
-
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"

@@ -16,8 +16,8 @@ uname -m                 # arm64 means Apple Silicon
 sw_vers -productVersion  # the menu bar app needs macOS 13 or later
 ```
 
-Release binaries are Apple Silicon only, and `install.sh` stops on anything else. The CLI itself
-declares no minimum macOS version; the installer checks only for Apple Silicon. On an Intel Mac,
+Release binaries are Apple Silicon only, and `install.sh` stops on anything else. It checks for no
+minimum macOS version. On an Intel Mac,
 see [the Intel note](install-from-source.md#intel-mac); only dictation works there.
 
 ## 2. Homebrew
@@ -40,8 +40,7 @@ terminal window.
 
 Check: `ava --version` prints a version.
 
-To install a specific release, pass its tag as the first argument. `bash -s` makes `bash` read the
-script from the pipe and hand it the arguments after it. Replace `vX.Y.Z` with a tag from the
+To install a specific release, replace `vX.Y.Z` with a tag from the
 [Releases page](https://github.com/iksnerd/ava/releases); `install.sh` accepts 0.6.0 or later:
 
 ```bash
@@ -49,8 +48,10 @@ curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh
 ```
 
 **Downloading from the Releases page instead.** The binaries are unsigned (there is no paid Apple
-Developer account behind them), so macOS quarantines anything a browser downloads and kills a
-quarantined unsigned binary without a message. After extracting the `.tar.gz`, in that folder:
+Developer account behind them; an Xcode "Apple Development" certificate does not satisfy
+Gatekeeper), so macOS quarantines anything a browser downloads. Extracting with `tar` keeps the
+quarantine, and a quarantined unsigned binary run from a shell is killed with exit 137 and no
+message. Download the `.tar.gz` and `checksums.txt`, extract, and in that folder:
 
 ```bash
 shasum -a 256 -c checksums.txt --ignore-missing

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Talks to the mlx-engine server (scripts/mlx-engine-server.sh) purely to show
-/// status and offer start/stop from the menu — the hooks/speak.sh already
-/// auto-start it on demand, this is just visibility + a manual override.
+/// status and offer start/stop from the menu — `ava` already auto-starts it
+/// on demand when something speaks, this is just visibility + a manual override.
 /// stop() is sticky: mlx-engine-server.sh itself disarms that on-demand
 /// auto-start (engineAutoStart in VoiceConfig) so a hook firing right after
 /// doesn't silently bring the server back up; start() re-arms it.
@@ -14,11 +14,8 @@ final class ServerController: ObservableObject {
 
     @Published var status: Status = .unknown
 
-    /// The last thing that went wrong, for the panel to show. Start failing
-    /// used to be completely silent: runScript handed the exit code to a
-    /// completion that discarded it with `_`, so on a machine without
-    /// mlx-engine/ installed the badge simply returned to "Stopped" and the
-    /// user pressed the button again.
+    /// The last thing that went wrong, for the panel to show. Without it a
+    /// failed Start only puts the status back to "Stopped".
     @Published var lastError: String?
 
     private var pollTimer: Timer?

@@ -1,6 +1,5 @@
-// Package ttscontrol lets other ava commands cancel any Claude
-// Voice TTS currently in flight — needed before
-// opening the mic, since speech still playing goes out the speakers and
+// Package ttscontrol cancels any Ava speech currently in flight — needed
+// before opening the mic, since speech still playing goes out the speakers and
 // back in through the mic while sox is capturing.
 //
 // This is a Go port of scripts/stop-speaking.sh's marker-file protocol, not

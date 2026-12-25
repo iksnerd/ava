@@ -5,7 +5,7 @@ flowchart TB
         mic1[("🎤 Mic")]
         rec["internal/recording<br/>sox, 16kHz mono, norm -3,<br/>stops on silence"]
         wcli["pkg/stt/whisper<br/>exec whisper-cli"]
-        model_w[("ggml-base.en.bin<br/>(whisper.cpp, local)")]
+        model_w[("ggml-small.en-q5_1.bin if installed,<br/>else ggml-base.en.bin")]
         clip["internal/clipboard<br/>pbcopy + AppleScript paste"]
 
         mic1 --> rec --> wcli

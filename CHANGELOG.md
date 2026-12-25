@@ -3,6 +3,30 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
+## [0.15.0] — 2026-12-25
+
+### Added
+
+- `ava uninstall` lists what ava installed, and with `--yes` removes it: the
+  Claude Code hooks, the speech engine, the Raycast script and the binary.
+- `ava update --check` says whether a newer release exists, and `--json` makes
+  it readable by a program.
+- The menu bar app says when a newer Ava is available, with a download link.
+
+### Changed
+
+- The menu bar panel stays readable over dark windows, groups its settings in
+  cards, and lists voices by name under American and British instead of by id.
+
+### Fixed
+
+- A second `ava engine start` no longer gives up after ten seconds while the
+  first is still installing the engine's environment.
+- The docs no longer describe behaviour that was removed, and `SECURITY.md`
+  says the update check uses the network.
+- `install.sh` stops when a release archive has no `ava`, where an upgrade used
+  to pass the version check with the old binary.
+
 ## [0.14.1] — 2026-12-25
 
 ### Fixed
@@ -682,6 +706,7 @@ failures that used to happen silently now say so.
 Initial release: the `local-whisper` CLI for dictation, with Raycast
 integration.
 
+[0.15.0]: https://github.com/iksnerd/ava/releases/tag/v0.15.0
 [0.14.1]: https://github.com/iksnerd/ava/releases/tag/v0.14.1
 [0.14.0]: https://github.com/iksnerd/ava/releases/tag/v0.14.0
 [0.13.1]: https://github.com/iksnerd/ava/releases/tag/v0.13.1

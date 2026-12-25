@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/iksnerd/ava/internal/enginedist"
+	"github.com/iksnerd/ava/internal/speaker"
 	"github.com/iksnerd/ava/pkg/mlx"
 )
 
@@ -27,8 +28,8 @@ import (
 // without a checkout: dictation needs sox, whisper-cli and a model, and Kokoro
 // TTS needs the Python engine that lives in the repo. Without this, `speak`
 // silently falls back to the macOS `say` voice and the project's headline
-// feature never runs. `make setup` does the same three things, but only from
-// a checkout — which is the one thing a downloaded binary does not have.
+// feature never runs. `make setup` does the same, but only from a checkout —
+// which is the one thing a downloaded binary does not have.
 func newSetupCmd() *cobra.Command {
 	var skipEngine, check, asJSON, noWarmup bool
 
@@ -157,8 +158,7 @@ var setupEngineURL string
 // staleEngineLine is what --check prints for a running engine older than this
 // binary. The menu bar app matches its prefix to tell it from a missing
 // install, so keep the two in step.
-const staleEngineLine = "❌ The running mlx-engine is older than this ava; " +
-	"restart it with `ava engine stop && ava engine start`"
+const staleEngineLine = "❌ The running mlx-engine is older than this ava; " + speaker.RestartEngineHint
 
 // checkSetup reports what `ava setup` would still install, using the same
 // tests setup uses to skip a step, and installs nothing. It also reports a

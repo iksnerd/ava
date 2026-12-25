@@ -1,21 +1,14 @@
-// Package stt defines the shared shape of ava's one-shot
-// speech-to-text engine. pkg/stt/whisper is the only implementation now:
-// pkg/mlx used to be a second one, until measuring it removed the reason to
-// keep it. The interface stays because pkg/stt/realtime is STT too (used by
-// internal/monitor) but has a genuinely different, streaming shape
-// (StreamRealtime/ListInputDevices) so it doesn't implement Client either.
+// Package stt defines the shared shape of ava's one-shot speech-to-text
+// engine; pkg/stt/whisper is the only implementation. pkg/stt/realtime (used by
+// internal/monitor) is STT too, but streaming, so it does not implement Client.
 //
-// There is still no sibling pkg/tts, and there shouldn't be one:
-// synthesis is pkg/mlx.Client.Speak (same server, same HTTP-client
-// scaffolding), internal/speaker wraps it in the mute/activity-marker/
-// playback-lock protocol scripts/speak.sh established, and
-// internal/ttscontrol cancels speech in flight (a Go port of
-// stop-speaking.sh's marker-file protocol).
+// There is no sibling pkg/tts: synthesis is pkg/mlx.Client.Speak, which
+// internal/speaker wraps in the mute, activity-marker and playback-lock
+// protocol.
 package stt
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 )
@@ -24,7 +17,6 @@ import (
 // transcription call.
 type Options struct {
 	AudioPath     string
-	OutputPath    string
 	ContextPrompt string
 	Language      string
 	// BeamSize is whisper.cpp's beam width. Zero leaves whisper-cli's own
@@ -64,20 +56,6 @@ func (o Options) WantsTimestamps() bool {
 // (currently only pkg/stt/whisper.Client).
 type Client interface {
 	Transcribe(Options) (string, error)
-}
-
-// WriteOutputIfRequested writes text to opts.OutputPath if one was given and
-// returns the write error, naming the path. Whether a failure matters is the
-// caller's call: the dictation path writes a debug copy and only warns, while
-// `ava transcribe --output` was asked for the file and exits non-zero.
-func WriteOutputIfRequested(opts Options, text string) error {
-	if opts.OutputPath == "" {
-		return nil
-	}
-	if err := os.WriteFile(opts.OutputPath, []byte(text), 0644); err != nil {
-		return fmt.Errorf("cannot write output file %s: %w", opts.OutputPath, err)
-	}
-	return nil
 }
 
 var (

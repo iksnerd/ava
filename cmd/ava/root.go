@@ -25,10 +25,9 @@ import (
 
 // newDictationDir makes this run's own directory under root and returns a
 // cleanup that removes only that. It first removes what killed dictations left.
-// root is internal/audio's TempDir, shared
-// with ava monitor, which keeps its call transcripts there: removing the
-// whole root, as dictation used to, unlinked a live call's transcript. A
-// directory per run also keeps two dictations from sharing one prompt.wav.
+// root is internal/audio's TempDir, shared with ava monitor, which keeps its
+// call transcripts there, so the root itself is never removed. A directory per
+// run also keeps two dictations from sharing one prompt.wav.
 func newDictationDir(root string) (dir string, cleanup func(), err error) {
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return "", nil, fmt.Errorf("failed to create %s: %w", root, err)
@@ -74,6 +73,9 @@ func removeStaleDictationDirs(root string) {
 	}
 }
 
+// defaultLanguage is what dictation, `transcribe` and the MCP tool assume.
+const defaultLanguage = "en"
+
 // options holds the parsed --flag values for the root command's RunE.
 type options struct {
 	contextFile string
@@ -114,9 +116,9 @@ func newRootCmd() *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&opts.contextFile, "context", "", "Path to context file (optional)")
 	flags.StringVar(&opts.outputFile, "output", "", "Output file for transcription (optional)")
-	flags.StringVar(&opts.workDir, "dir", "", "Run as if started from this directory (affects --context discovery)")
+	flags.StringVar(&opts.workDir, "dir", "", "Run as if started from this directory")
 	flags.StringVar(&opts.modelName, "model", "", modelSizeUsage)
-	flags.StringVar(&opts.language, "lang", "en", languageUsage)
+	flags.StringVar(&opts.language, "lang", defaultLanguage, languageUsage)
 	flags.IntVar(&opts.beamSize, "beam-size", 0, beamSizeUsage)
 	flags.BoolVar(&opts.noPaste, "no-paste", false, "Copy to the clipboard but don't paste")
 	flags.BoolVar(&opts.noSound, "no-sound", false, "Disable sound effects")
@@ -150,6 +152,7 @@ func newRootCmd() *cobra.Command {
 		newA11yCmd(),
 		newMonitorCmd(),
 		newUpdateCmd(),
+		newUninstallCmd(),
 	)
 
 	return cmd
@@ -181,19 +184,12 @@ func hasWords(transcript string) bool {
 // newTranscriber builds the STT client. Shared by the root command's dictation
 // run and the MCP server's transcribe tool, so the two can never disagree about
 // where the whisper model lives.
-//
-// There used to be a second engine here: mlx-engine's Voxtral /transcribe,
-// behind --engine voxtral. It was removed after measuring it — on the same
-// 20s sample whisper.cpp took 1.26s and Voxtral 17s warm, 127s cold including
-// a 108s model load, for a near-identical transcript. mlx-engine is TTS-only
-// now; Voxtral still runs in ava monitor, which needs streaming rather than
-// one subprocess per complete file.
 func newTranscriber(modelName string) (stt.Client, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get home directory: %w", err)
 	}
-	modelPath := filepath.Join(homeDir, ".local/share/whisper-cpp", selectModelFile(modelName))
+	modelPath := filepath.Join(homeDir, modelDirRel, selectModelFile(modelName))
 	return whisper.NewClient(modelPath), nil
 }
 
@@ -307,7 +303,6 @@ func run(opts options) error {
 		}
 	}()
 
-	// Check dependencies based on engine
 	if err := checkDependencies(); err != nil {
 		return err
 	}
@@ -374,7 +369,6 @@ func run(opts options) error {
 
 	text, transcribeErr := transcriber.Transcribe(stt.Options{
 		AudioPath:     audioPath,
-		OutputPath:    filepath.Join(tmpDir, "prompt.txt"),
 		ContextPrompt: contextPrompt,
 		Language:      opts.language,
 		BeamSize:      opts.beamSize,

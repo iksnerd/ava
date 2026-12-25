@@ -7,14 +7,15 @@ A macOS menu bar app (SwiftUI `MenuBarExtra`) for Ava's dictation and voice stac
 The panel, top to bottom:
 
 - **Header**: what Ava is doing (Recording, Speaking, Muted, Engine stopped or Ready) and the mute button. Mute is one global switch: it silences the Claude Code hooks, Read Aloud and the voice preview and test phrase. The **Toggle Ava Mute** Service flips it from any app or a global shortcut.
+- **Update notice**: shown only when a newer Ava has been released, with a **Download** link. The app asks the bundled `ava update --check` at most once a day.
 - **Set up Ava**: shown only when `ava setup --check` finds something missing. It runs `ava setup` and reports progress. Without Homebrew it links to brew.sh.
 - **Dictate**: runs `ava` to record, transcribe with whisper.cpp and paste at the cursor. It reads **Stop** while running; Stop ends the recording and the text is still transcribed and pasted. Disabled when no `ava` binary is found.
 - **Stop Speaking**: appears while anything is speaking and cancels it, queued speech included.
-- **Voice**: the voice with a preview button, speed and volume.
+- **Voice**: the voice, by name and grouped by accent, with a preview button, speed and volume.
 - **Claude updates** (collapsed): how long the spoken messages may be, and optional summarizing of long ones with a local Ollama model.
 - **Footer**: the Kokoro engine's status with Start or Stop, and a **⋯** menu with **Speak a Test Phrase**, **Keyboard Settings…** and **Quit Ava**.
 
-Voice changes apply to the next spoken message. On macOS 26 the buttons use Liquid Glass; earlier versions get the bordered style.
+Voice changes apply to the next spoken message. On macOS 26 the buttons use Liquid Glass; earlier versions get the bordered style. The panel backs the system glass with the window colour, so text stays readable over a dark window.
 
 It also adds **Read Aloud with Ava**, a macOS Service that speaks the selected text in any app that supports Services (TextEdit, Notes, Mail, Safari; not Chrome or Electron apps).
 
@@ -63,7 +64,7 @@ The app and `.dmg` are ad-hoc signed (`codesign -s -`), not notarized, because t
 
 ## Services
 
-macOS adds new Services disabled. Turn them on under System Settings, Keyboard, Keyboard Shortcuts, Services: **Read Aloud with Ava** is under Text, **Toggle Ava Mute** under General. This is also where you bind a shortcut. The panel's **Open Keyboard Settings** link opens the Keyboard pane; macOS does not allow a link straight to the Services list.
+macOS adds new Services disabled. Turn them on under System Settings, Keyboard, Keyboard Shortcuts, Services: **Read Aloud with Ava** is under Text, **Toggle Ava Mute** under General. This is also where you bind a shortcut. **Keyboard Settings…** in the panel's ⋯ menu opens the Keyboard pane; macOS does not allow a link straight to the Services list.
 
 A freshly installed app can take a minute to appear in other apps' Services menus. Relaunching Ava (it calls `NSUpdateDynamicServices()` at launch) or logging out and back in refreshes it.
 
@@ -83,7 +84,8 @@ SetupCard.swift              the Set up Ava card
 VoiceSection.swift           voice, preview, speed, volume
 ClaudeUpdatesSection.swift   spoken-message limits and LLM summary
 PanelFooter.swift            engine status, Start/Stop and the ⋯ menu
-Components.swift             glass button and menu styles, SectionTitle, SliderRow
+Components.swift             glass button and menu styles, panelCard, SectionTitle, SliderRow
+UpdateChecker.swift          asks `ava update --check` once a day
 DictationController.swift    starts and stops the `ava` dictation process
 VoiceSettings.swift          load, save and merge config.json; polls for outside changes
 ServerController.swift       polls the engine's /health; Start and Stop

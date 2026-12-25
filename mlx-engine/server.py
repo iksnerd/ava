@@ -24,9 +24,8 @@ import protocol
 
 @contextlib.asynccontextmanager
 async def lifespan(_app):
-    # Kokoro is warmed eagerly: measured
-    # on an M3 Pro, Kokoro's first generate_audio call after loading costs an
-    # extra ~2.6s (MLX's lazy compilation) beyond the ~230-290ms steady-state
+    # Kokoro is warmed eagerly: measured on an M3 Pro, its first
+    # generate_audio call after loading costs an extra ~2.6s (MLX's lazy compilation) beyond the ~230-290ms steady-state
     # a warm call takes — worth paying once at startup (delaying /health)
     # rather than on whichever real request happens to be first, including
     # the one right after the idle-shutdown timer below has torn things down.
@@ -40,18 +39,15 @@ app = FastAPI(title="Local Kokoro TTS Server", lifespan=lifespan)
 
 TTS_MODEL_PATH = "mlx-community/Kokoro-82M-bf16"
 # Pinned: the snapshot holds the weights, the config and every voice, and all
-# of it is read from here. Kokoro used to fetch each voice from a second repo
-# (prince-canuma/Kokoro-82M) the first time it was used, so neither `ava
-# setup` nor an offline machine could have the whole engine.
+# of it is read from here, so `ava setup` leaves an offline-capable engine.
+# Left to itself Kokoro fetches each voice from a second repo on first use.
 TTS_MODEL_REVISION = "a71e4d38b236d968966a2002c4c895dbd12b1c3c"
 last_request_time = time.time()
 IDLE_TIMEOUT_SEC = 15 * 60  # 15 minutes
 
 # Which pid file to remove when shutting down on idle. scripts/mlx-engine-server.sh
 # passes the path it actually writes; the default matches that script so a
-# hand-started server still cleans up after itself. This was a hardcoded
-# "/tmp/voxtral-server.pid" — a path nothing else used — so every idle self-exit
-# left the real pid file on disk.
+# hand-started server still cleans up after itself.
 PID_FILE = os.environ.get("MLX_ENGINE_PID_FILE", protocol.ENGINE_PID_FILE)
 
 
@@ -182,11 +178,11 @@ async def health_check():
 
 
 # One synthesis at a time. /speak is a plain `def`, so FastAPI runs it on a
-# worker thread and the event loop stays free to answer /health; it used to be
-# `async def`, and the blocking generate_audio held the loop for the whole
-# synthesis, so a concurrent speaker's health check timed out and it fell back
-# to `say`. The lock keeps the old single-flight behaviour: MLX inference is
-# not written to be re-entered, and the lazy model load must not run twice.
+# worker thread and the event loop stays free to answer /health. As `async def`,
+# the blocking generate_audio would hold the loop, and a concurrent speaker's
+# health check would time out and fall back to `say`. The lock is needed because
+# MLX inference is not written to be re-entered, and the lazy model load must
+# not run twice.
 synthesis_lock = threading.Lock()
 
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Polls scripts/speak.sh's per-invocation marker directory (one file per
+/// Polls the speaker's marker directory (internal/speaker writes one file per
 /// in-flight speak, present for the full synth+playback duration) so the
 /// menu bar icon can show when Ava is actively speaking — this
 /// covers speech triggered from anywhere (Read Aloud, Claude Code hooks,

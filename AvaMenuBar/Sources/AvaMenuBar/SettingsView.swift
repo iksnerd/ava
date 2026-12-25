@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: VoiceSettings
     @EnvironmentObject private var activity: SpeechActivityMonitor
     @EnvironmentObject private var dictation: DictationController
+    @EnvironmentObject private var updates: UpdateChecker
     @StateObject private var server = ServerController()
     @StateObject private var ollama = OllamaStatus()
     @StateObject private var setup = SetupController()
@@ -11,24 +12,41 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PanelHeader(server: server)
+            updateNotice
             SetupCard(setup: setup)
             errorBanner
             dictationButtons
-            Divider()
-            VoiceSection()
-            Divider()
-            ClaudeUpdatesSection(ollama: ollama)
-            Divider()
+            VoiceSection().panelCard()
+            ClaudeUpdatesSection(ollama: ollama).panelCard()
             PanelFooter(server: server)
         }
         .padding(14)
         .frame(width: 300)
-        .onAppear { ollama.track(enabled: settings.config.llmSummary, model: settings.config.summaryModel) }
+        // The system glass takes its brightness from whatever is behind the
+        // panel: over a black window it turns mid-grey under dark text. This
+        // keeps text readable in both appearances and lets some glass through.
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75))
+        .onAppear {
+            ollama.track(enabled: settings.config.llmSummary, model: settings.config.summaryModel)
+            updates.checkIfDue()
+        }
         .onChange(of: settings.config.llmSummary) { on in
             ollama.track(enabled: on, model: settings.config.summaryModel)
         }
         .onChange(of: settings.config.summaryModel) { model in
             ollama.track(enabled: settings.config.llmSummary, model: model)
+        }
+    }
+
+    @ViewBuilder
+    private var updateNotice: some View {
+        if let version = updates.newVersion, let url = updates.releaseURL {
+            HStack {
+                Text("Ava \(version) is available").font(.callout)
+                Spacer()
+                Link("Download", destination: url).font(.callout.weight(.medium))
+            }
+            .panelCard()
         }
     }
 

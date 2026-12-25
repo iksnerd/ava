@@ -15,7 +15,7 @@ uv run uvicorn server:app --host 127.0.0.1 --port 8765
 ```
 
 Or via the parent project's process manager, which also handles PID
-tracking and idle shutdown:
+tracking:
 
 ```bash
 ../scripts/mlx-engine-server.sh start   # or stop / status
@@ -57,9 +57,8 @@ No model swap needed for any of these; they're request-level knobs Kokoro
   British English, and so on for Kokoro's other-locale voices), so a
   British voice actually gets phonemized with British rules instead of
   defaulting to American English.
-- **Voice blending**: pass a comma-separated `voice`, e.g.
-    `"af_heart,af_sky"`: Kokoro averages the style vectors, and it is
-    not limited to two: any number of comma-separated ids works.
+- **Voice blending**: pass a comma-separated `voice`, e.g. `"af_heart,af_sky"`.
+  Kokoro averages the style vectors of any number of ids.
 - **Per-word pronunciation/stress overrides**: inline markdown-link-style
   markup in `text`: `` [Kokoro](/kˈOkəɹO/) `` for explicit IPA, or an integer
   like `` [word](-1) `` to shift stress (see
@@ -68,13 +67,8 @@ No model swap needed for any of these; they're request-level knobs Kokoro
 
 ## Models
 
-This server is TTS-only. One-shot transcription is `pkg/stt/whisper`'s job
-(whisper.cpp: 1.26s on a 20s sample, against 17s warm and 127s cold for
-Voxtral), and `internal/monitor` runs Voxtral in its own process for streaming.
-
-`mlx_audio` bundles a considerably longer list of STT/TTS models beyond what this
-server currently wires up; worth a look if a different accuracy/speed/voice
-tradeoff is ever needed.
+This server is TTS-only. One-shot transcription is `pkg/stt/whisper`'s job, and
+`internal/monitor` runs Voxtral in its own process for streaming.
 
 ## Dependencies
 

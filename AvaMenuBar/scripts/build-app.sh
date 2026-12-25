@@ -39,7 +39,7 @@ cp "$RELEASE_BIN" "$APP_DIR/Contents/MacOS/$BIN_NAME"
 strip -S "$APP_DIR/Contents/MacOS/$BIN_NAME"
 cp "$DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 
-# scripts/ + the ava binary get bundled so the app works from any
+# scripts/ + the ava binary get bundled so the app works without a
 # checkout (Paths.swift resolves both relative to this Resources/ dir at
 # runtime, falling back to the dev-checkout path only when unbundled).
 # .venv/__pycache__ and the tool caches are excluded: per-machine and
@@ -140,10 +140,7 @@ echo ""
 echo "📀 $APP_NAME.dmg: $DMG_PATH"
 echo "   No Developer ID — this is ad-hoc signed (codesign -s -), not notarized."
 echo "   On another Mac, opening it shows Gatekeeper's standard \"Apple could"
-echo "   not verify ... is free of malware\" warning (verified directly: a"
-echo "   quarantined copy of this exact build gets blocked this way, not the"
-echo "   harsher \"is damaged\" message). The recipient can either:"
+echo "   not verify ... is free of malware\" warning. The recipient can either:"
 echo "     - System Settings → Privacy & Security → scroll down → \"Open"
 echo "       Anyway\" next to the blocked-app notice, confirm once more, or"
-echo "     - xattr -cr \"/Applications/$APP_NAME.app\" (skips the dialog"
-echo "       entirely — verified this actually launches clean afterward)."
+echo "     - xattr -cr \"/Applications/$APP_NAME.app\" (skips the dialog)."

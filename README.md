@@ -4,7 +4,7 @@ On-device dictation, speech and live call transcripts for macOS. No audio and no
 
 [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [MCP tools](docs/mcp.md) · [Architecture](docs/architecture.md)
 
-Ava is a Go CLI built on [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech-to-text and [Kokoro](https://huggingface.co/mlx-community/Kokoro-82M-bf16) for text-to-speech. The CLI, an MCP server, Claude Code hooks and a menu bar app share one voice engine, one config file and one playback lock, so you can script speech, drive it from an agent, or have a hook talk.
+A Go CLI and menu bar app. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) turns speech into text and [Kokoro](https://huggingface.co/mlx-community/Kokoro-82M-bf16) speaks. One mute switch and one queue cover everything that talks, so two voices never overlap.
 
 ## Install
 
@@ -21,53 +21,49 @@ ava                      # dictate: speak, pause for a second, the text is paste
 
 macOS asks for Microphone access (for the app you ran it from) and Accessibility (to paste; `--no-paste` leaves the text on the clipboard). `ava setup --skip-engine` installs dictation only.
 
-Prefer the menu bar app? Download [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg), drag it to Applications, and click **Set up Ava** in the menu bar. It is unsigned, so macOS asks you to confirm once. The menu bar steps are in [The menu bar app](docs/menu-bar-app.md), a pinned version in [Getting started](docs/getting-started.md), and building from source in [Install from source](docs/install-from-source.md).
+For the menu bar app, download [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg), drag it to Applications and click **Set up Ava**. It is unsigned, so macOS asks you to confirm once ([steps](docs/menu-bar-app.md)).
 
-## What it does
+## Use it
 
-- **Dictation.** Records until 1.2 seconds of silence (120 seconds at most), transcribes, pastes at the cursor. About 1.3 s for 20 seconds of audio with the `base.en` model on an M3 Pro; `ava setup-model --model small` installs a more accurate one, used from then on.
-- **Speech.** `ava speak`, the MCP server, the hooks and the menu bar all use one Kokoro server, one global mute and one playback lock, so two never talk over each other. 28 voices, blendable.
-- **Transcription.** `ava transcribe file.wav`, with text, SRT, WebVTT or JSON output.
-- **Page narration.** With [chrome-devtools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp), `speak_accessibility_tree` reads a page the way a screen reader does and reports what only shows up when you listen, such as repeated "read more" links or skipped heading levels.
-- **Live call transcripts.** `ava monitor` streams a transcript to `localhost:8766` from the mic or a loopback device, optionally with speaker labels ([docs](docs/monitor.md)).
-- **Spoken Claude Code notifications.** Hooks say when a turn finishes or a decision is needed ([docs](docs/claude-code-voice-hooks.md)).
+| From | What you get | Set up |
+| --- | --- | --- |
+| Terminal | dictation, speech, file transcription | the install above |
+| Menu bar | **Dictate**, **Stop Speaking**, voice and mute | [`Ava.dmg`](docs/menu-bar-app.md) |
+| A hotkey | a Raycast script that starts and stops dictation | `make install-raycast` in a [checkout](docs/install-from-source.md) |
+| Claude Code | spoken notice when a turn ends or needs you | `ava hooks install`, then restart it ([guide](docs/claude-code-voice-hooks.md)) |
+| Any MCP client | tools to speak and transcribe | [MCP](docs/mcp.md) |
 
 ```bash
-ava transcribe meeting.wav
+ava                                 # dictate
+ava transcribe meeting.wav          # text, SRT, WebVTT or JSON
 git log -1 --format=%s | ava speak
-ava speak --voice af_heart,bf_emma "a blend of two voices"
-ava stop              # cancel speech from any source
-ava engine status     # start | status | stop for the Kokoro server
-ava mcp               # serve the stack over MCP (stdio)
-ava update            # install the latest release
+ava speak --voice af_heart,bf_emma "a blend of two of the 28 voices"
+ava stop                            # cancel speech from any source
+ava engine status                   # start | status | stop the voice server
+ava monitor                         # live call transcript at localhost:8766 (needs a checkout)
+ava update                          # install the latest release
+ava uninstall                       # list what it installed; --yes removes it
 ```
+
+- Dictation stops after 1.2 seconds of silence, 120 seconds at most. With the `base.en` model on an M3 Pro, 20 seconds of audio takes about 1.3 s. `ava setup-model --model small` installs a more accurate model.
+- With [chrome-devtools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp), `speak_accessibility_tree` reads a page as a screen reader would and reports repeated link text and skipped heading levels.
+- `ava monitor` can label speakers and read from a loopback device ([docs](docs/monitor.md)).
 
 Every command and flag: [`docs/cli.md`](docs/cli.md).
-
-## Claude Code hooks
-
-Two hooks speak when Claude Code finishes a turn or needs a decision. With `ava` installed and
-`ava setup` run:
-
-```bash
-ava hooks install     # then restart Claude Code; `ava hooks uninstall` removes them
-```
-
-The [hooks guide](docs/claude-code-voice-hooks.md) has what it writes and the settings.
 
 ## When not to use it
 
 - You want a dictation app. [VoiceInk](https://github.com/beingpax/VoiceInk) (open source), [Handy](https://github.com/cjpais/Handy) (cross-platform), [superwhisper](https://superwhisper.com) and [MacWhisper](https://goodsnooze.gumroad.com/l/macwhisper) are more polished at that, and all run locally. Ava is the layer underneath one.
-- You are on Intel, Linux or Windows. Only dictation works on Intel Macs; speech needs Apple Silicon (MLX).
+- You are on Intel, Linux or Windows. On an Intel Mac only dictation works, and only [built from source](docs/install-from-source.md#intel-mac); speech needs Apple Silicon (MLX).
 - You need a signed installer. The binary and the `.dmg` are unsigned.
 
 ## How it works
 
-Four front ends (CLI, MCP, hooks, menu bar) and two engines: whisper.cpp as a subprocess per transcription, and Kokoro on a local server that idles down after 15 minutes and restarts in a couple of seconds. Everything that speaks goes through one Go implementation. See [`docs/architecture.md`](docs/architecture.md).
+whisper.cpp runs once per transcription. Kokoro runs as a local server that stops after 15 idle minutes and restarts in a few seconds. The CLI, MCP server, hooks and menu bar all speak through the same Go code ([architecture](docs/architecture.md)).
 
 ## Privacy
 
-Both engines run locally, `mlx-engine` and `ava monitor` bind `127.0.0.1`, and there is no account, telemetry or server component. The network is used only to install dependencies and download model weights.
+Both engines run locally, `mlx-engine` and `ava monitor` bind `127.0.0.1`, and there is no account, telemetry or server component. The network is used to install dependencies, download model weights and look for updates: `ava update` and the menu bar app (once a day, when you open it) ask GitHub for the latest version number.
 
 | What | Where | Cleaned up |
 | --- | --- | --- |
@@ -79,11 +75,16 @@ Use `ava monitor --log` to choose where a call transcript goes, and delete it wh
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [Menu bar app guide](docs/menu-bar-app.md) · [Install from source](docs/install-from-source.md) · [CLI](docs/cli.md) · [Troubleshooting](docs/troubleshooting.md) · [Tuning](docs/tuning.md) · [MCP](docs/mcp.md) · [Engine API](docs/engine-api.md) · [Monitor](docs/monitor.md) · [Voice hooks](docs/claude-code-voice-hooks.md) · [Uninstall](docs/uninstall.md) · [Architecture](docs/architecture.md) · [Menu bar app](AvaMenuBar/README.md) · [Kokoro server](mlx-engine/README.md)
+| To | Read |
+| --- | --- |
+| Install and check each step | [Getting started](docs/getting-started.md), [Menu bar app guide](docs/menu-bar-app.md), [Install from source](docs/install-from-source.md) |
+| Look up a command or tool | [CLI](docs/cli.md), [MCP](docs/mcp.md), [Voice hooks](docs/claude-code-voice-hooks.md), [Monitor](docs/monitor.md) |
+| Fix, tune or remove it | [Troubleshooting](docs/troubleshooting.md), [Tuning](docs/tuning.md), [Uninstall](docs/uninstall.md) |
+| Change the code | [Architecture](docs/architecture.md), [Engine API](docs/engine-api.md), [Menu bar app](AvaMenuBar/README.md), [Kokoro server](mlx-engine/README.md) |
 
 ## Contributing
 
-`make install-hooks`, then `make lint && make test` before a commit. CI runs only on version tags, so a pull request gets no automated check; say in it what you ran. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: [`SECURITY.md`](SECURITY.md).
+Run `make install-hooks`, then `make lint && make test` before a commit. CI runs only on version tags, so say in your pull request what you ran ([`CONTRIBUTING.md`](CONTRIBUTING.md)). Security reports: [`SECURITY.md`](SECURITY.md).
 
 ## License
 

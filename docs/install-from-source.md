@@ -11,14 +11,14 @@ xcode-select --install          # git and Swift; skip if already installed
 brew install go sox whisper-cpp
 ```
 
-Pick the folder now and keep it: the menu bar app records this path, so moving
-it later means rebuilding the app.
+Pick the folder now and keep it: the `MLX_ENGINE_SCRIPT` line below records this
+path.
 
 ```bash
 mkdir -p ~/src && cd ~/src
 git clone https://github.com/iksnerd/ava.git
 cd ava
-make setup          # uv, the Kokoro Python environment (about 1.2 GB) and the 141 MB speech model
+make setup          # sox, whisper-cli, uv, the Kokoro environment (~1.2 GB) and model (339 MB), the speech model (141 MB)
 make install-bin    # builds ava and installs it to ~/.local/bin
 ```
 

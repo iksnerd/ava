@@ -23,7 +23,7 @@ menu bar app do.
 ## Before you open a PR
 
 ```bash
-make lint           # go vet, gofmt, ruff, hardcoded paths, doc coverage
+make lint           # go vet, gofmt, ruff, hardcoded paths, filenames, generated files, doc coverage
 make test
 make check-swift-config    # if you touched VoiceSettings.swift (needs swiftc)
 ```
@@ -37,8 +37,8 @@ device resolution. `make uninstall-hooks` turns the pre-commit hook back off.
 macOS at release time.
 
 `make install-hooks` points `core.hooksPath` at `.githooks/`, which covers the
-gap: gofmt, build, vet, tests, ruff and the hardcoded-path check on every
-commit. It runs against the **staged snapshot**, exported with
+gap: gofmt, build, vet, the Go and mlx-engine tests, ruff and the repo's
+check scripts, on the files each commit touches. It runs against the **staged snapshot**, exported with
 `git checkout-index`, not against your working directory, so staging a file
 that imports something you never `git add`ed fails here rather than on someone
 else's checkout. Docs-only commits skip the language checks and finish fast.
@@ -66,8 +66,8 @@ The artifacts are **Apple Silicon only**: the code shells out to `afplay`,
 `pbcopy`, `osascript` and `sox`, and the TTS engine is MLX. They are also
 **unsigned**: macOS quarantines downloads, so a recipient runs
 `xattr -d com.apple.quarantine` before the binary will start. Signing needs an
-Apple Developer ID this project does not have, so the menu bar app is not
-distributed this way.
+Apple Developer ID this project does not have. The menu bar app is not
+built by CI: `make release-dmg` attaches it to the release, ad-hoc signed.
 
 ## Things worth knowing before you change them
 
@@ -82,8 +82,8 @@ any reader.** A wrong-typed value must never silently unmute the app.
 **Speech is a cross-process protocol, not a function call.** A global mute, an
 activity marker in `/tmp/ava-tts-active`, and an exclusive `flock(2)` on
 `/tmp/ava-tts-playback.lock` are shared by every `ava` process that speaks
-(the CLI, the MCP server, and `scripts/speak.sh` for the menu
-bar app) and by `scripts/stop-speaking.sh`. Two of them speaking at once is the
+(the CLI, the MCP server, the Claude Code hooks, and the menu bar
+app through `scripts/speak.sh`) and by `scripts/stop-speaking.sh`. Two of them speaking at once is the
 failure this prevents. `internal/speaker`'s package comment documents the
 contract.
 

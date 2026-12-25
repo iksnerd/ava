@@ -25,11 +25,11 @@ The Swift package (AvaMenuBar) has no third-party dependencies.
 
 External programs invoked as subprocesses
 -----------------------------------------
-sox                  GPL-2.0-or-later   Recording. Required by the default
-                                        engine; installed via Homebrew by
-                                        `make setup-deps`.
+sox                  GPL-2.0-or-later   Recording. Required for dictation;
+                                        installed via Homebrew by `ava setup`
+                                        or `make setup-deps`.
 whisper.cpp          MIT                Speech-to-text (`whisper-cli`).
-ffmpeg/afplay/say    system             macOS-provided.
+afplay/say           system             macOS-provided.
 
 These run as separate processes over a command-line boundary and are not linked
 into any binary here.
@@ -37,7 +37,7 @@ into any binary here.
 
 WARNING: GPL-3.0 in the mlx-engine Python environment
 -----------------------------------------------------
-`make setup-deps` runs `uv sync` in mlx-engine/, which installs:
+`ava setup` and `make setup-deps` run `uv sync` in mlx-engine/, which installs:
 
   phonemizer-fork      GPL-3.0     pulled in by misaki[en]
   espeakng-loader      GPL-3.0     bundles an eSpeak NG build

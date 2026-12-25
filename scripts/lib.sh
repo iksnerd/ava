@@ -13,7 +13,8 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Settings tunable live from the Ava menu bar app (speed, volume,
 # voice, snippet lengths). An env var of the same shape always wins, so
-# manual testing (`TTS_SPEED=1.0 ./speak.sh ...`) can still override it.
+# manual testing (`TTS_SPEED=1.0 ./speak.sh ...`) can still override it
+# (`ava speak` reads those).
 #
 # voice-defaults.json is the single source of truth for default values —
 # VoiceSettings.swift reads the same file, so a default only ever needs to
@@ -85,15 +86,6 @@ with open(path, 'w') as f:
 " "$VOICE_CONFIG_FILE" "$key" "$value"
 }
 
-# voice_engine_autostart_enabled -> false once the user has explicitly
-# stopped the mlx-engine server (menu bar Stop, or `ava engine
-# stop`), until they explicitly start it again. Lets speak.sh's on-demand
-# auto-start (see below) tell "never started" apart from "user turned it
-# off" instead of always reviving the server the instant a hook fires.
-voice_engine_autostart_enabled() {
-    [ "$(config_get_bool engineAutoStart true)" = "true" ]
-}
-
 # find_ava -> sets AVA to the ava binary these scripts run, empty if there is
 # none. In the order the menu bar app looks for it: the binary an app bundle
 # ships beside its copy of scripts/, then the checkout's `make build`, then
@@ -113,16 +105,14 @@ find_ava() {
 }
 
 # server_pidfile_alive <pidfile> -> 0 if <pidfile> exists and names a live
-# process, 1 otherwise. Shared by any script that tracks a background
-# server via a PID file (currently mlx-engine-server.sh's start/stop/status,
-# which each need this exact check — previously repeated inline 3 times).
+# process, 1 otherwise.
 server_pidfile_alive() {
     local pidfile="$1"
     [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null
 }
 
-# server_lock_acquire <lockdir> <stale_sec> -> atomically acquires a mutual-
-# exclusion lock via mkdir (atomic on POSIX filesystems), waiting up to ~10s
+# server_lock_acquire <lockdir> <stale_sec> [wait_sec] -> atomically acquires a mutual-
+# exclusion lock via mkdir (atomic on POSIX filesystems), waiting up to wait_sec (10)
 # for a concurrent holder to finish. The holder's PID is written to
 # <lockdir>/pid right after the mkdir. A lock whose holder is dead is
 # abandoned (e.g. it crashed) and reclaimed. A live holder is never evicted:
@@ -133,7 +123,7 @@ server_pidfile_alive() {
 # Pair with server_lock_release <lockdir> — ideally via `trap ... EXIT` so a
 # crash mid-critical-section doesn't wedge it forever.
 server_lock_acquire() {
-    local lockdir="$1" stale_sec="$2"
+    local lockdir="$1" stale_sec="$2" wait_sec="${3:-10}"
     local waited=0
     while ! mkdir "$lockdir" 2>/dev/null; do
         if [ -d "$lockdir" ]; then
@@ -182,7 +172,7 @@ server_lock_acquire() {
             fi
         fi
         waited=$((waited + 1))
-        [ "$waited" -gt 50 ] && return 1 # ~10s
+        [ "$waited" -gt $((wait_sec * 5)) ] && return 1
         sleep 0.2
     done
     echo "$$" > "$lockdir/pid"

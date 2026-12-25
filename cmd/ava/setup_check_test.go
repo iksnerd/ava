@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -173,5 +174,20 @@ func TestSkipEngineDoesNotNeedUv(t *testing.T) {
 	}
 	if calls, _ := os.ReadFile(r.brewCalls); len(calls) > 0 {
 		t.Errorf("dictation-only setup ran brew: %s", calls)
+	}
+}
+
+// The menu bar app reads two things out of setup's output by their text.
+func TestMenuBarAppMatchesWhatSetupPrints(t *testing.T) {
+	swift := string(testutil.RepoFile(t, "AvaMenuBar", "Sources", "AvaMenuBar", "SetupController.swift"))
+	setup := string(testutil.RepoFile(t, "cmd", "ava", "setup.go"))
+
+	m := regexp.MustCompile(`hasPrefix\("(❌ The running[^"]*)"\)`).FindStringSubmatch(swift)
+	if m == nil || !strings.HasPrefix(staleEngineLine, m[1]) {
+		t.Errorf("SetupController.swift does not match a prefix of %q", staleEngineLine)
+	}
+	const noBrew = "Homebrew is not installed"
+	if !strings.Contains(swift, noBrew) || !strings.Contains(setup, ", and "+noBrew) {
+		t.Errorf("setup.go and SetupController.swift must both spell %q", noBrew)
 	}
 }

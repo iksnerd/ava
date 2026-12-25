@@ -109,7 +109,7 @@ func newMcpServer(deps mcpDeps) *mcp.Server {
 		Name: "speak",
 		Description: "Speak text out loud on this Mac using the local Kokoro TTS server, " +
 			"falling back to macOS `say` if that server is down. Respects the user's global " +
-			"mute switch — a muted machine succeeds silently.",
+			"mute switch — a muted machine says nothing and the result says so.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args speakArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.Text) == "" {
 			return nil, nil, fmt.Errorf("text is empty — nothing to speak")
@@ -179,7 +179,7 @@ func newMcpServer(deps mcpDeps) *mcp.Server {
 		}
 		language := args.Language
 		if language == "" {
-			language = "en"
+			language = defaultLanguage
 		}
 
 		text, err := deps.Transcribe(model, stt.Options{AudioPath: args.AudioPath, Language: language, BeamSize: args.BeamSize, Format: args.Format})

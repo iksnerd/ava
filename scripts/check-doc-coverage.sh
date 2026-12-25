@@ -2,12 +2,6 @@
 # Fails when a shipped Makefile target or scripts/*.sh is mentioned in no
 # markdown file.
 #
-# Written because this repo kept shipping working things nobody could find.
-# `make setup-blackhole` existed and was referenced nowhere, so the setup doc
-# walked readers through installing BlackHole by hand. `make setup` — the
-# one-shot path — was advertised only by `make help`. Both were found by a human
-# listing targets and grepping for them, which is a loop a script should run.
-#
 # The allowlist is for targets a user should never need to type: internal
 # plumbing and the aliases other targets compose from.
 set -uo pipefail
@@ -19,12 +13,9 @@ ALLOW=" vet fmt fmt-check help clean "
 
 # list_files prints the files to check, NUL-separated.
 #
-# `git ls-files` is right in a checkout and wrong in the pre-commit hook, which
-# runs these checks against a snapshot exported by `git checkout-index` — a
-# plain directory with no .git. There, git failed, the file list came back
-# empty, and the check printed its success line having examined nothing. A
-# planted violation passed. Falling back to `find`, and refusing to report
-# success on an empty list, is what makes the hook's green tick mean something.
+# The pre-commit hook runs this against a `git checkout-index` snapshot with no
+# .git, where `git ls-files` returns nothing. Hence the `find` fallback, and the
+# refusal to report success on an empty list.
 list_files() {
     if git rev-parse --git-dir >/dev/null 2>&1; then
         git ls-files -z

@@ -1,8 +1,8 @@
 // Package ttsproto owns the marker-file protocol that every speaking and
-// stopping path in this repo shares: scripts/speak.sh writes the markers,
-// scripts/stop-speaking.sh and internal/ttscontrol cancel through them,
-// internal/speaker joins them from Go, and AvaMenuBar's
-// SpeechActivityMonitor polls the directory for its speaking indicator.
+// stopping path in this repo shares: internal/speaker writes the markers,
+// scripts/stop-speaking.sh and internal/ttscontrol cancel through them, and
+// AvaMenuBar's SpeechActivityMonitor polls the directory for its speaking
+// indicator.
 //
 // It exists because those constants used to be spelled separately in each
 // Go package that needed them, and separate spellings drift in *behaviour*

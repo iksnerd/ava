@@ -158,23 +158,6 @@ func TestEngineStartsFromACheckout(t *testing.T) {
 	}
 }
 
-// The menu bar app runs a copy of scripts/ from its Resources/, with no
-// mlx-engine/ beside it; an engine-root file there names a checkout to use.
-func TestEngineStartsFromTheAppBundleViaEngineRoot(t *testing.T) {
-	r := newEngineRun(t)
-	checkout := engineLayout(t)
-	resources := filepath.Join(t.TempDir(), "Ava.app", "Contents", "Resources")
-	script := copyScripts(t, filepath.Join(resources, "scripts"))
-	os.WriteFile(filepath.Join(resources, "engine-root"), []byte(checkout+"\n"), 0644)
-
-	if out, err := r.script(script, "start"); err != nil {
-		t.Fatalf("start from the app bundle: %v\n%s", err, out)
-	}
-	if !strings.Contains(r.saw("cwd"), filepath.Base(checkout)) {
-		t.Errorf("server ran in %q, want the recorded checkout %s", r.saw("cwd"), checkout)
-	}
-}
-
 func TestEngineStartsFromTheInstalledBundle(t *testing.T) {
 	r := newEngineRun(t)
 	installed := engineLayout(t)
@@ -386,6 +369,23 @@ func TestStartLockHeldByALiveProcessIsNotBrokenWhenOld(t *testing.T) {
 	out, err := lockScript(t, "server_lock_acquire '"+lock+"' 1 && echo ACQUIRED")
 	if strings.Contains(out, "ACQUIRED") || err == nil {
 		t.Fatalf("broke a live holder's lock: %q err=%v", out, err)
+	}
+}
+
+// A cold start holds the lock for as long as uv takes, so `start` says how
+// long it is prepared to wait instead of taking the default ten seconds.
+func TestStartLockWaitIsTheCallersChoice(t *testing.T) {
+	lock := filepath.Join(t.TempDir(), "l")
+	os.Mkdir(lock, 0755)
+	os.WriteFile(filepath.Join(lock, "pid"), []byte(strconv.Itoa(os.Getpid())), 0644)
+
+	began := time.Now()
+	out, err := lockScript(t, "server_lock_acquire '"+lock+"' 30 1 && echo ACQUIRED")
+	if err == nil || strings.Contains(out, "ACQUIRED") {
+		t.Fatalf("took a live holder's lock: %q", out)
+	}
+	if waited := time.Since(began); waited > 5*time.Second {
+		t.Errorf("waited %s for a 1s limit", waited)
 	}
 }
 

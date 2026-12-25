@@ -17,18 +17,12 @@ engine_healthy() {
 
 # engine_root prints the directory holding a usable mlx-engine/ (one whose venv
 # exists), or fails. A checkout and the bundle `ava setup` installs both keep
-# it beside scripts/. The copy of scripts/ bundled inside Ava.app does not:
-# there ROOT_DIR is the app's Resources/, so the menu bar's Start button
-# looked for Resources/mlx-engine, failed, and waited two minutes for a server
-# that had never started. The app therefore runs the installed bundle. An
-# engine-root file beside scripts/ can name a checkout to use first;
-# build-app.sh does not write one.
+# it beside scripts/. The copy of scripts/ bundled inside Ava.app does not, so
+# the app runs the installed bundle.
 engine_root() {
-    local recorded=""
-    [ -f "$ROOT_DIR/engine-root" ] && recorded="$(cat "$ROOT_DIR/engine-root")"
     local installed="${AVA_ENGINE_DIR:-$HOME/Library/Application Support/ava/engine}"
     local d
-    for d in "$ROOT_DIR" "$recorded" "$installed"; do
+    for d in "$ROOT_DIR" "$installed"; do
         if [ -n "$d" ] && [ -x "$d/mlx-engine/.venv/bin/uvicorn" ]; then
             echo "$d"
             return 0
@@ -75,17 +69,16 @@ case "$1" in
         ;;
     start)
         # An explicit start (menu bar Start, or `ava engine
-        # start`) re-arms speak.sh's on-demand auto-start for future hook
-        # firings — see voice_engine_autostart_enabled in lib.sh. Set
-        # unconditionally, before any of this case's early exits, since
-        # every one of them means "the server is/will be up" in some form.
+        # start`) re-arms speech's on-demand auto-start. Set before any of
+        # this case's early exits, since every one of them means "the server
+        # is/will be up" in some form.
         config_set_bool engineAutoStart true
 
         # Multiple Claude Code sessions can all find the server down at once
         # and race to start it — this lock ensures only one actually does,
         # while the rest wait for it to finish instead of double-spawning or
         # clobbering the PID file. See server_lock_acquire in lib.sh.
-        if ! server_lock_acquire "$START_LOCKDIR" "$START_LOCK_STALE_SEC"; then
+        if ! server_lock_acquire "$START_LOCKDIR" "$START_LOCK_STALE_SEC" 150; then
             echo "❌ Timed out waiting for another 'start' to finish."
             exit 1
         fi
@@ -110,11 +103,8 @@ case "$1" in
         # $! captures the wrapper's PID, not the real server, and killing it
         # later leaves an orphaned uvicorn process still bound to the port.
         # MLX_ENGINE_PID_FILE tells the server which file to clean up when it
-        # shuts itself down on idle. It used to hardcode a different path than
-        # this script writes, so a self-exit left the real pid file behind.
-        # (It was never actually passed: a comment sat after the line
-        # continuation, turning the assignment into a plain shell variable.
-        # Harmless only because the server's default is the same path.)
+        # shuts itself down on idle. Keep comments off the continuation lines
+        # below, or the assignment stops reaching the server.
         # Host and port are split out of the generated ENGINE_URL, so this
         # cannot bind somewhere the clients are not looking.
         engine_hostport="${ENGINE_URL#*//}"
@@ -147,16 +137,13 @@ case "$1" in
         exit 1
         ;;
     stop)
-        # A deliberate stop means "keep it off" — disarm speak.sh's
-        # on-demand auto-start so the next Notification/Stop hook doesn't
-        # silently bring the server right back up. See
-        # voice_engine_autostart_enabled in lib.sh.
+        # A deliberate stop means "keep it off": disarm speech's on-demand
+        # auto-start so the next Notification/Stop hook doesn't silently
+        # bring the server right back up.
         #
         # --keep-autostart opts out, for the case this flag exists to serve:
         # something started the engine to check on it and wants to put the
-        # machine back as it found it. Without it the only way to undo a
-        # throwaway stop is to start the server again, which is the opposite
-        # of tidying up. Two sessions have now tripped over that.
+        # machine back as it found it.
         if [ "${2:-}" = "--keep-autostart" ]; then
             keep_autostart=true
         elif [ -n "${2:-}" ]; then
@@ -168,10 +155,8 @@ case "$1" in
         fi
 
         # SIGTERM first so the server can shut down cleanly, KILL only if it
-        # will not. There used to be a `pkill -f "uvicorn server:app"` sweep
-        # here, for when `uv run` forked and $! was not the server; start now
-        # execs the venv's uvicorn directly, so the PID is exact, and the
-        # sweep only ever hit other projects' FastAPI apps.
+        # will not. Only the recorded PID: a `pkill -f "uvicorn server:app"`
+        # would also hit other projects' FastAPI apps.
         if engine_pid_alive; then
             PID=$(cat "$PID_FILE")
             echo "🛑 Stopping mlx-engine server (PID: $PID)..."

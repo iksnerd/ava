@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iksnerd/ava/internal/speaker"
+	"github.com/iksnerd/ava/internal/voiceconfig"
 	"github.com/iksnerd/ava/pkg/mlx"
 	"github.com/iksnerd/ava/pkg/stt"
 	"github.com/iksnerd/ava/pkg/stt/whisper"
@@ -38,7 +40,7 @@ func warmUp(out io.Writer, skipEngine bool) {
 	if client.Check(ctx) != mlx.Ready {
 		return // an engine that is down is not started for a warm-up
 	}
-	if _, err := client.Speak(ctx, mlx.SpeakOptions{Text: "ready", Voice: "af_heart", Speed: 1}); err != nil {
+	if _, err := client.Speak(ctx, mlx.SpeakOptions{Text: "ready", Voice: voiceconfig.Defaults().Voice, Speed: 1}); err != nil {
 		warmupSkipped(out, err)
 	}
 }
@@ -93,8 +95,7 @@ func hintStaleEngine(out io.Writer, engineURL string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if mlx.NewClient(engineURL).Check(ctx) == mlx.Stale {
-		fmt.Fprintln(out, "   The running mlx-engine is older than this ava; "+
-			"restart it with `ava engine stop && ava engine start`")
+		fmt.Fprintln(out, "   The running mlx-engine is older than this ava; "+speaker.RestartEngineHint)
 	}
 }
 

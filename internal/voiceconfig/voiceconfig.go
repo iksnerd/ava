@@ -6,9 +6,9 @@
 // not a wrapper around them: ava is typically installed to
 // ~/.local/bin standalone (see `make install-bin`), so it can't assume the
 // repo's scripts/ directory is reachable — the same constraint
-// internal/ttscontrol documents. Keep the two in sync by hand if the
-// resolution rules change; TestDefaultsMatchVoiceDefaultsJSON keeps the
-// default *values* in sync automatically.
+// internal/ttscontrol documents. contract_test.go runs both against the cases
+// in testdata/voice-config-cases.json (add one before changing a resolution
+// rule), and TestDefaultsMatchVoiceDefaultsJSON pins the default values.
 //
 // Resolution order, matching lib.sh:
 //

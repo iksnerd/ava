@@ -77,7 +77,7 @@ func NewCmd() *cobra.Command {
 	flags.BoolVar(&opts.diarize, "diarize", false, "Tag transcript with speaker labels (--engine whisper only; remote participants only, never your own mic)")
 	flags.Float64Var(&opts.highpassHz, "highpass-hz", 0, "High-pass filter cutoff in Hz before STT/diarization (0 = use realtime.py's default of 80Hz)")
 	// Not 8765: that is mlx-engine's, and it is running whenever anything has
-	// used --engine voxtral or spoken (see CLAUDE.md's Ports convention).
+	// spoken (see CLAUDE.md's Ports convention).
 	flags.IntVar(&opts.port, "port", 8766, "Local HTTP port to serve the live transcript on")
 	flags.StringVar(&opts.logPath, "log", "", fmt.Sprintf("Path to write the transcript log (default: %s/transcript-<timestamp>.txt)", audio.TempDir))
 
@@ -86,12 +86,12 @@ func NewCmd() *cobra.Command {
 	return cmd
 }
 
-// watch is monitor's RunE body: stream realtime deltas to the log
-// file and to any browser tabs connected over SSE.
 // interruptGrace is how long watch waits, after the transcriber exits, for a
 // Ctrl-C that was sent at the same moment.
 const interruptGrace = 500 * time.Millisecond
 
+// watch is monitor's RunE body: stream realtime deltas to the log
+// file and to any browser tabs connected over SSE.
 func watch(opts watchOptions) error {
 	// Registered before realtime.py starts, so no Ctrl-C can arrive unwatched.
 	interrupt, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

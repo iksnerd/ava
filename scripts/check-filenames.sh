@@ -1,20 +1,9 @@
 #!/bin/bash
 # Fails if any tracked file has a name that breaks somebody else's checkout.
 #
-# Every other guard in this repo reads file *contents*. Nothing read a *name*,
-# which is how a file called
-#
-#     c -l)|count=$(list_files \| tr '\0' '\n' \| grep -c .)|
-#
-# — a fragment of check-portable-paths.sh that a mistyped redirect turned into a
-# filename — was committed, pushed, and survived every green `make lint` run
-# until somebody happened to look at the root directory listing.
-#
-# Two things make that worth a check rather than a shrug. `|`, `:`, `*`, `?`,
-# `<`, `>` and `"` are illegal in NTFS filenames, so the clone fails outright on
-# Windows rather than degrading. And the same accident quietly produces junk in
-# any repo where a shell command building a file list goes wrong, which is a
-# thing that happens more than once.
+# `|`, `:`, `*`, `?`, `<`, `>` and `"` are illegal in NTFS filenames, so the
+# clone fails outright on Windows. A mistyped redirect creates such files
+# easily.
 #
 # Run by `make lint` and by the pre-commit hook.
 set -uo pipefail

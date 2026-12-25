@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -116,11 +114,7 @@ func hookPaths() (settings, exe string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	exe, err = os.Executable()
-	if err != nil {
-		return "", "", fmt.Errorf("find own binary: %w", err)
-	}
-	exe, err = filepath.Abs(exe)
+	exe, err = ownBinary()
 	return settings, exe, err
 }
 

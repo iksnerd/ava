@@ -87,4 +87,4 @@ Cause: the menu bar app's global Mute is on. Every speech path honours it. The
 Claude Code hooks stay quiet, and `ava speak` prints a "voice output is muted"
 warning.
 
-Fix: unmute in the menu bar app. `ava voices` shows the configured voice.
+Fix: unmute in the menu bar app.

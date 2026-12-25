@@ -53,10 +53,9 @@ else
     echo "✅ uv already installed"
 fi
 
-# mlx-engine is MLX, so Apple Silicon only. The README promises the default
-# engine works on any Mac, and it does — sox and whisper-cli above are the whole
-# of it. Attempting this sync on an Intel Mac failed the entire setup at the last
-# step, after everything that actually mattered had already succeeded.
+# mlx-engine is MLX, so Apple Silicon only. Dictation works on any Mac with just
+# sox and whisper-cli above, so skip the sync elsewhere instead of failing setup
+# at its last step.
 if [ "$(uname -m)" != "arm64" ]; then
     echo "⏭️  Skipping mlx-engine (Apple Silicon only — MLX has no Intel build)."
     echo "    Dictation is fully set up and needs nothing else: sox and"

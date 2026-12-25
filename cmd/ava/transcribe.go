@@ -13,7 +13,7 @@ import (
 )
 
 // newTranscribeCmd transcribes a WAV file that already exists, as opposed
-// to the root command, which records one first. Same engines, same model
+// to the root command, which records one first. Same engine, same model
 // selection (newTranscriber), so the two can't disagree.
 func newTranscribeCmd() *cobra.Command {
 	var (
@@ -85,11 +85,9 @@ func newTranscribeCmd() *cobra.Command {
 
 			text, err := transcriber.Transcribe(stt.Options{
 				AudioPath: args[0],
-				// OutputPath stays empty: the engine only warns on a failed
-				// write, and an --output the user asked for must fail.
-				Language: language,
-				BeamSize: beamSize,
-				Format:   format,
+				Language:  language,
+				BeamSize:  beamSize,
+				Format:    format,
 			})
 			ran()
 			for _, t := range engineTimings {
@@ -107,12 +105,18 @@ func newTranscribeCmd() *cobra.Command {
 			defer tr.Time("output write")()
 			// Print before writing the file so a failed write loses nothing.
 			fmt.Fprintln(cmd.OutOrStdout(), strings.TrimRight(text, "\n"))
-			return stt.WriteOutputIfRequested(stt.Options{OutputPath: output}, text)
+			if output != "" {
+				// Asked for by name, so a failed write is a failed command.
+				if err := os.WriteFile(output, []byte(text), 0644); err != nil {
+					return fmt.Errorf("cannot write output file %s: %w", output, err)
+				}
+			}
+			return nil
 		},
 	}
 
 	flags := cmd.Flags()
-	flags.StringVar(&language, "lang", "en", languageUsage)
+	flags.StringVar(&language, "lang", defaultLanguage, languageUsage)
 	flags.StringVar(&model, "model", "", modelSizeUsage)
 	flags.StringVar(&output, "output", "", "Also write the transcript to this file")
 	flags.IntVar(&beamSize, "beam-size", 0, beamSizeUsage)

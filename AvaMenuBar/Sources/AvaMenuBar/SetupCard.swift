@@ -79,8 +79,6 @@ struct SetupCard: View {
             SectionTitle("Setup")
             content()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .panelCard()
     }
 }

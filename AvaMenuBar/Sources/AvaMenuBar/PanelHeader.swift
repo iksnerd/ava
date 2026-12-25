@@ -10,8 +10,10 @@ struct PanelHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "waveform")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.tint)
+                .font(.body.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Ava").font(.headline)

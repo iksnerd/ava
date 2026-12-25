@@ -1,10 +1,9 @@
 // Package speaker speaks text through the local Kokoro TTS server, falling
 // back to macOS's `say` when that server isn't available.
 //
-// It is the one speak implementation: `ava speak`, the MCP server, and
-// scripts/speak.sh (the hooks and the menu bar app), which hands off to
-// `ava speak`. It used to be one of two, and a stop fix made here missed
-// the bash copy. Everything watching speech sees the same protocol:
+// It is the one speak implementation: `ava speak`, the Claude Code hooks, the
+// MCP server, and scripts/speak.sh (the menu bar app), which hands off to
+// `ava speak`. Everything watching speech sees the same protocol:
 //
 //   - the global mute in ~/Library/Application Support/ava/config.json
 //     is checked before anything is synthesized (internal/voiceconfig);
@@ -48,9 +47,9 @@ import (
 	"github.com/iksnerd/ava/pkg/stt/captions"
 )
 
-// playbackTimeout is long enough for a
-// whole article read aloud in one go, short enough that one wedged player
-// can't block every other session's audio forever.
+// playbackTimeout is long enough for a whole article read aloud in one go,
+// short enough that one wedged player can't block every other session's audio
+// forever.
 const playbackTimeout = 600 * time.Second
 
 // EngineScriptEnv overrides where the mlx-engine control script lives, for
@@ -73,8 +72,10 @@ type Engine interface {
 // without speaking this ava's protocol, almost always one left running across
 // an upgrade. It is not auto-restarted: another session may be mid-synthesis
 // on it.
-var ErrStaleEngine = errors.New("the running mlx-engine is older than this ava; " +
-	"restart it with `ava engine stop && ava engine start`")
+var ErrStaleEngine = errors.New("the running mlx-engine is older than this ava; " + RestartEngineHint)
+
+// RestartEngineHint ends every message about a stale engine.
+const RestartEngineHint = "restart it with `ava engine stop && ava engine start`"
 
 // Options are per-call overrides. A zero value takes everything from the
 // live voice settings, which is what a caller with no opinion wants.
@@ -83,8 +84,9 @@ type Options struct {
 	Voice string
 	// Speed is Kokoro's multiplier; 0 means "use the configured speed".
 	Speed float64
-	// Async returns as soon as the work is handed off, as a hook needs. Errors then go to stderr, since there's no caller
-	// left to return them to. The handed-off work no longer follows the
+	// Async returns as soon as the work is handed off, as a long-lived caller
+	// (the MCP server) needs. Errors then go to stderr, since there's no caller
+	// left to return them to. The handed-off work does not follow the
 	// caller's context: an MCP request ends the moment it returns, and the
 	// speech it asked for must outlive that. Stop it with the marker-file
 	// protocol (internal/ttscontrol) instead.
@@ -159,7 +161,7 @@ func (s *Speaker) timed(stage string) func() {
 }
 
 // New wires a Speaker against the real mlx-engine, afplay and `say`.
-// serverURL may be empty for the default 127.0.0.1:8765.
+// serverURL may be empty for mlx.DefaultServerURL.
 func New(serverURL string) *Speaker {
 	s := &Speaker{
 		Engine:    mlx.NewClient(serverURL),
@@ -431,7 +433,7 @@ func (s *Speaker) speakWithSay(ctx context.Context, text string, settings voicec
 	if stopped(marker) {
 		return nil
 	}
-	return s.Play(ctx, path, settings.Volume, marker+".play.pid")
+	return s.Play(ctx, path, settings.Volume, marker+ttsproto.PlayPIDSuffix)
 }
 
 func (s *Speaker) playTemp(ctx context.Context, audio []byte, pattern string, volume float64, marker string) error {
@@ -449,7 +451,7 @@ func (s *Speaker) playTemp(ctx context.Context, audio []byte, pattern string, vo
 	defer os.Remove(path)
 
 	defer s.timed("playback wait")()
-	return s.Play(ctx, path, volume, marker+".play.pid")
+	return s.Play(ctx, path, volume, marker+ttsproto.PlayPIDSuffix)
 }
 
 // markActive creates this speak's marker file. The name only has to be
@@ -470,7 +472,7 @@ func (s *Speaker) markActive() (string, error) {
 }
 
 func clearMarker(marker string) {
-	for _, path := range []string{marker, marker + ".play.pid", marker + ".stopped"} {
+	for _, path := range []string{marker, marker + ttsproto.PlayPIDSuffix, marker + ttsproto.StoppedSuffix} {
 		_ = os.Remove(path)
 	}
 }
@@ -478,7 +480,7 @@ func clearMarker(marker string) {
 // stopped reports whether ttscontrol.StopSpeaking() (or stop-speaking.sh)
 // cancelled this speak while it was in flight.
 func stopped(marker string) bool {
-	_, err := os.Stat(marker + ".stopped")
+	_, err := os.Stat(marker + ttsproto.StoppedSuffix)
 	return err == nil
 }
 
@@ -486,11 +488,10 @@ func stopped(marker string) bool {
 // another Claude Code session's hook, a manual Read Aloud — queue instead of
 // overlapping.
 //
-// The PID file only ever names the player. It used to name this process
-// while it waited for the lock, so that a stop could cancel a queued speak;
-// but every stop SIGTERMs that PID, and this process is `ava` itself — for
-// `ava mcp`, the MCP server. A queued speak is cancelled instead by polling
-// for the .stopped sidecar, which every stop writes before it signals.
+// The PID file only ever names the player, never this process: every stop
+// SIGTERMs that PID, and this process is `ava` itself — for `ava mcp`, the MCP
+// server. A speak still waiting for the lock is cancelled by polling for the
+// .stopped sidecar, which every stop writes before it signals.
 func (s *Speaker) playLocked(ctx context.Context, audioPath string, volume float64, pidFile string) error {
 	marker := strings.TrimSuffix(pidFile, ttsproto.PlayPIDSuffix)
 	release, err := ttscontrol.LockPlayback(ctx, s.LockPath, func() bool { return stopped(marker) })

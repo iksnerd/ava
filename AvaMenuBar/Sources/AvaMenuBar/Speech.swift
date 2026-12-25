@@ -3,11 +3,8 @@ import Foundation
 /// Shells out to scripts/speak.sh — shared by the Settings UI (Test/Preview
 /// buttons) and SpeechService (the right-click "Read Aloud" Service).
 enum Speech {
-    /// Set when a launch fails, for the panel to show. These used to be `try?`:
-    /// a missing or non-executable script meant Test and Read Aloud did
-    /// precisely nothing, with no error anywhere. The README already records
-    /// this failure class biting once via PATH; the PATH cause was fixed, the
-    /// silence was not.
+    /// Set when a launch fails, for the panel to show: a missing script would
+    /// otherwise make Test and Read Aloud do nothing at all.
     @MainActor static var lastError: String?
 
     static func speak(_ text: String, voice: String? = nil) {

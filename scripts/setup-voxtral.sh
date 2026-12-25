@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Setup script for Voxtral MLX primitives (Mini 3B STT, Mini 4B Realtime STT)
+# Setup script for `ava monitor`'s MLX primitives (voxtral/realtime.py)
 # Uses uv to create voxtral/.venv from voxtral/pyproject.toml. uv caches
 # downloaded packages globally, so re-running this after editing
 # pyproject.toml only re-fetches what actually changed.

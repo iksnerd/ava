@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -35,5 +39,36 @@ func TestUpdateRefusesADevBuildBeforeAnyRequest(t *testing.T) {
 	err := root.Execute()
 	if err == nil || !strings.Contains(err.Error(), "not a release build") {
 		t.Fatalf("err = %v, want one saying this is not a release build", err)
+	}
+}
+
+// The menu bar app decodes `ava update --check --json`, and nothing else
+// connects its field names to the keys printed here.
+func TestUpdateCheckJSONHasTheKeysTheMenuBarDecodes(t *testing.T) {
+	swift, err := os.ReadFile(filepath.Join("..", "..", "AvaMenuBar", "Sources", "AvaMenuBar", "UpdateChecker.swift"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := regexp.MustCompile(`(?s)struct Answer: Decodable \{(.*?)\}`).FindSubmatch(swift)
+	if answer == nil {
+		t.Fatal("UpdateChecker.swift has no `struct Answer: Decodable`")
+	}
+	fields := regexp.MustCompile(`\b(?:let|var)\s+(\w+)`).FindAllSubmatch(answer[1], -1)
+	if len(fields) == 0 {
+		t.Fatal("found no fields in the Swift Answer struct")
+	}
+
+	encoded, err := json.Marshal(updateAnswer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]any
+	if err := json.Unmarshal(encoded, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range fields {
+		if _, isPrinted := keys[string(field[1])]; !isPrinted {
+			t.Errorf("the app decodes %q, which `ava update --check --json` does not print: %s", field[1], encoded)
+		}
 	}
 }

@@ -55,4 +55,4 @@ The server stops itself after 15 minutes without a `/speak` or `/speak/timed`.
 
 ## Changing it
 
-Bump `engine_protocol` (it went to 2 when `/speak/timed` was added) in `internal/protocol/protocol.json`, then `make generate-protocol`, when `/speak` or `/health` change in a way an older client or engine cannot read. Adding a request field means documenting it here: a test fails when a `SpeakRequest` field is missing from this page.
+Bump `engine_protocol` in `internal/protocol/protocol.json`, then `make generate-protocol`, when `/speak` or `/health` change in a way an older client or engine cannot read. Adding a request field means documenting it here: a test fails when a `SpeakRequest` field is missing from this page.
