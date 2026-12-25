@@ -213,7 +213,8 @@ define RAYCAST_SCRIPT
 export PATH="$$PATH:/opt/homebrew/bin"
 pidfile="$${TMPDIR:-/tmp}/ava-dictate.pid"
 
-# A second run while recording stops it, and the first run transcribes.
+# A second run while recording stops it, and the first run transcribes. During
+# transcription one more run is ignored and another cancels.
 # The command must be bare ava, so a reused pid can never hit `ava mcp`.
 pid="$$(cat "$$pidfile" 2>/dev/null)"
 if [ -n "$$pid" ] && [ "$$(ps -p "$$pid" -o command= 2>/dev/null)" = "$(INSTALL_BIN_DIR)/$(BINARY_NAME)" ]; then

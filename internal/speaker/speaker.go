@@ -14,7 +14,7 @@
 //     cancelling;
 //   - playback holds an exclusive flock(2) on /tmp/ava-tts-playback.lock,
 //     so concurrent speaks from several processes queue instead of talking
-//     over one another.
+//     over one another. A dictation holds it while the mic is open.
 //
 // Synthesis has no PID sidecar: it is an in-process HTTP call, and naming
 // our own PID would have a stop kill the whole server.
@@ -38,7 +38,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/iksnerd/ava/internal/enginedist"
@@ -483,10 +482,6 @@ func stopped(marker string) bool {
 	return err == nil
 }
 
-// lockPollInterval is how often a queued speak retries the playback lock
-// and checks whether it has been stopped.
-const lockPollInterval = 50 * time.Millisecond
-
 // playLocked runs afplay under an exclusive flock so concurrent speaks —
 // another Claude Code session's hook, a manual Read Aloud — queue instead of
 // overlapping.
@@ -497,31 +492,15 @@ const lockPollInterval = 50 * time.Millisecond
 // `ava mcp`, the MCP server. A queued speak is cancelled instead by polling
 // for the .stopped sidecar, which every stop writes before it signals.
 func (s *Speaker) playLocked(ctx context.Context, audioPath string, volume float64, pidFile string) error {
-	lock, err := os.OpenFile(s.LockPath, os.O_CREATE|os.O_RDWR, 0644)
-	if err != nil {
-		return fmt.Errorf("open playback lock: %w", err)
-	}
-	defer lock.Close()
-
 	marker := strings.TrimSuffix(pidFile, ttsproto.PlayPIDSuffix)
-	for {
-		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if err == nil {
-			break
-		}
-		if !errors.Is(err, syscall.EWOULDBLOCK) {
-			return fmt.Errorf("acquire playback lock: %w", err)
-		}
-		if stopped(marker) {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(lockPollInterval):
-		}
+	release, err := ttscontrol.LockPlayback(ctx, s.LockPath, func() bool { return stopped(marker) })
+	if errors.Is(err, ttscontrol.ErrLockAbandoned) {
+		return nil
 	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	if err != nil {
+		return err
+	}
+	defer release()
 
 	// A stop between the last poll above and the PID file below finds no
 	// player to kill, so check on both sides of that gap.

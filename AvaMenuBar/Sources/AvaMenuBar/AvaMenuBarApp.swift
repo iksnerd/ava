@@ -6,23 +6,24 @@ struct AvaMenuBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings = VoiceSettings()
     @StateObject private var activity = SpeechActivityMonitor()
+    @StateObject private var dictation = DictationController()
 
     var body: some Scene {
         MenuBarExtra {
             SettingsView()
                 .environmentObject(settings)
                 .environmentObject(activity)
+                .environmentObject(dictation)
         } label: {
             Label("Ava", systemImage: menuBarIcon)
         }
         .menuBarExtraStyle(.window)
     }
 
-    // Muted wins over the speaking indicator — actively-in-flight speech
-    // shouldn't be possible while muted (both toggle paths call Speech.stop()
-    // when muting), but showing the mute state unconditionally rather than
-    // only when idle keeps the icon truthful even in that edge case.
     private var menuBarIcon: String {
+        // An open mic outranks the rest: speech queued behind a recording would
+        // otherwise read as "speaking", and muted would hide that it is listening.
+        if dictation.isRunning { return "mic.fill" }
         if settings.config.muted { return "speaker.slash.fill" }
         return activity.isSpeaking ? "waveform.circle.fill" : "waveform"
     }

@@ -75,7 +75,7 @@ Check: it ends with `✅ Setup complete.`
 
 ```bash
 ava speak "hello"
-ava --no-paste       # say a sentence, then stay quiet for 2 seconds
+ava --no-paste       # say a sentence, then stay quiet for a second or two
 ```
 
 - The first `ava speak` starts the engine, which takes a few seconds. You should hear a natural

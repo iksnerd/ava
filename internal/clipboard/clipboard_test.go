@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/iksnerd/ava/internal/testutil"
 )
@@ -75,7 +76,12 @@ func TestPlaySoundEnabled(t *testing.T) {
 
 	PlaySound("/System/Library/Sounds/Pop.aiff", true)
 
-	got, err := os.ReadFile(logPath)
+	// PlaySound does not wait for afplay, so the fixture may still be writing.
+	var got []byte
+	var err error
+	for deadline := time.Now().Add(10 * time.Second); len(got) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		got, err = os.ReadFile(logPath)
+	}
 	if err != nil {
 		t.Fatalf("read afplay invocation log: %v", err)
 	}

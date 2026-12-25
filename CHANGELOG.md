@@ -5,7 +5,14 @@ entry is a summary rather than a record kept as it happened.
 
 ## [Unreleased]
 
+### Added
+- **`--model small`** (`small.en`, quantized, about 181 MB), installed with `ava setup-model --model small`. Once it is installed, dictation, `transcribe` and the MCP `transcribe` tool use it unless `--model` says otherwise.
+
 ### Changed
+- **A recording stops at 120 seconds** and transcribes what it has.
+- **Speech asked for during a dictation waits for the recording to end** instead of playing into the mic.
+- **Ctrl+C (SIGINT) during transcription no longer cancels on the first press.** A second one does, as does SIGTERM. So the menu bar's Stop and a second run of the Raycast script keep the transcript.
+- **The menu bar panel is redesigned** with Liquid Glass buttons on macOS 26: one Dictate button that reads Stop while recording, a mute toggle in the header, voice settings, collapsed Claude update settings, and a footer with the engine and a menu holding the test phrase, Keyboard Settings and Quit. The menu bar icon shows a microphone while dictating from the app.
 - The Raycast script runs silently so the text lands in the focused app, and running it again stops the recording.
 - **`Ava.dmg` opens to a designed window:** a background with an arrow from Ava to Applications, and a line saying how to open the unnotarized app. The volume name carries the version.
 - **The menu bar app uses the engine `ava setup` installs, also when built from a checkout.** It no longer records the checkout's path. After building from source, run `ava setup` to get the app speaking.
@@ -14,6 +21,10 @@ entry is a summary rather than a record kept as it happened.
 
 ### Fixed
 
+- Closing the terminal during a dictation now stops sox and removes the recording. Recordings left by a killed `ava` are removed by the next dictation once they are an hour old.
+- A `--context` file that cannot be read, or a context file over whisper's 224-token limit, is now reported instead of passing silently.
+- The menu bar app declares why it needs the microphone and System Events, without which macOS can refuse Dictate and its paste.
+- Dictation is quicker: a short tick replaces the long start sound, 1.2 seconds of quiet (was 2) ends a recording, and ava no longer waits for the closing pop.
 - Dictation waits until it hears a voice before counting the 2 seconds of quiet that end a recording, so a late or slow-starting microphone no longer cuts you off before you speak. The voice threshold is 1% instead of 3%, so quiet speech is heard.
 - Dictating silence no longer reports "Copied" or replaces the clipboard with a lone "." or `[BLANK_AUDIO]`; it says no speech was detected.
 

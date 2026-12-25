@@ -84,7 +84,7 @@ type speakArgs struct {
 type transcribeArgs struct {
 	AudioPath string `json:"audio_path" jsonschema:"path to a 16kHz mono WAV file"`
 	Language  string `json:"language,omitempty" jsonschema:"language code such as en or es; defaults to en"`
-	Model     string `json:"model,omitempty" jsonschema:"whisper model size: base (default) or tiny"`
+	Model     string `json:"model,omitempty" jsonschema:"whisper model size: tiny, base or small; defaults to small if installed, else base"`
 	BeamSize  int    `json:"beam_size,omitempty" jsonschema:"beam width for decoding; lower is faster and less accurate. Omit for whisper's default of 5"`
 	Format    string `json:"format,omitempty" jsonschema:"text (default), or srt, vtt or json for captions that carry each segment's start and end time"`
 }
@@ -162,10 +162,7 @@ func newMcpServer(deps mcpDeps) *mcp.Server {
 		Description: "Transcribe a WAV file on this machine to text, on-device, with whisper.cpp. " +
 			"Needs no server and works on any Mac.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args transcribeArgs) (*mcp.CallToolResult, any, error) {
-		model := args.Model
-		if model == "" {
-			model = "base"
-		}
+		model := resolveModel(args.Model)
 		if err := validateModel(model); err != nil {
 			return nil, nil, err
 		}

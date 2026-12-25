@@ -1,16 +1,20 @@
 package recording
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/iksnerd/ava/internal/speaker"
 	"github.com/iksnerd/ava/internal/testutil"
 	"github.com/iksnerd/ava/internal/ttscontrol"
+	"github.com/iksnerd/ava/internal/ttsproto"
 )
 
 // isolateTTSActivityDir points Record()'s ttscontrol.StopSpeaking() call at
@@ -18,6 +22,9 @@ import (
 // /tmp/ava-tts-active — otherwise a test run could kill actual
 // in-flight speech on the machine running the tests. Returns the directory
 // so callers that want to plant a fake in-flight speak can do so.
+//
+// The playback lock is isolated too: Record holds it, and on the shared path a
+// test would wait on, and block, real speech.
 func isolateTTSActivityDir(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "tts-active")
@@ -25,6 +32,7 @@ func isolateTTSActivityDir(t *testing.T) string {
 		t.Fatalf("create isolated tts activity dir: %v", err)
 	}
 	t.Setenv(ttscontrol.ActivityDirEnv, dir)
+	t.Setenv(ttsproto.LockPathEnv, filepath.Join(t.TempDir(), "playback.lock"))
 	return dir
 }
 
@@ -69,7 +77,7 @@ func TestRecordSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read sox invocation log: %v", err)
 	}
-	for _, want := range []string{"-d", "-r", "16000", "-c", "1", "silence", "norm", "-3"} {
+	for _, want := range []string{"-d", "-r", "16000", "-c", "1", "trim\n0\n120\nsilence", "norm", "-3"} {
 		if !strings.Contains(string(log), want) {
 			t.Errorf("sox args = %q, want it to contain %q", log, want)
 		}
@@ -96,8 +104,8 @@ func TestRecordPlaysStartSoundWhenEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read afplay invocation log: %v", err)
 	}
-	if got := strings.TrimSpace(string(content)); got != "/System/Library/Sounds/Blow.aiff" {
-		t.Errorf("afplay was called with %q, want the Blow.aiff start sound", got)
+	if got := strings.TrimSpace(string(content)); got != "-t 0.15 /System/Library/Sounds/Tink.aiff" {
+		t.Errorf("afplay was called with %q, want the short Tink.aiff start cue", got)
 	}
 }
 
@@ -244,4 +252,79 @@ func waitForFile(t *testing.T, path string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("%s never appeared", path)
+}
+
+// A speak that arrives while the mic is open must wait for it to close, then
+// play: queued, not dropped.
+func TestSpeechQueuesBehindAnOpenMic(t *testing.T) {
+	testutil.PrependPath(t, "testdata/bin-trap")
+	testutil.PrependPath(t, "testdata/bin")
+	testutil.PrependPath(t, "testdata/bin-trap")
+	isolateTTSActivityDir(t)
+
+	dir := t.TempDir()
+	t.Setenv("SOX_READY", filepath.Join(dir, "ready"))
+	afplayLog := filepath.Join(dir, "afplay.log")
+	t.Setenv("AFPLAY_LOG", afplayLog)
+
+	r := NewRecorder(filepath.Join(dir, "audio.wav"), false)
+	recorded := make(chan error, 1)
+	go func() { recorded <- r.Record() }()
+	t.Cleanup(r.Kill)
+	waitForFile(t, filepath.Join(dir, "ready"))
+
+	played := make(chan error, 1)
+	play := speaker.New("").Play
+	go func() {
+		played <- play(context.Background(), "queued.wav", 1, filepath.Join(dir, "speak.play.pid"))
+	}()
+
+	select {
+	case err := <-played:
+		t.Fatalf("speech played while the mic was open (err = %v)", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	r.Stop()
+	select {
+	case err := <-played:
+		if err != nil {
+			t.Fatalf("queued speech: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("queued speech never played after the recording ended")
+	}
+	if got, err := os.ReadFile(afplayLog); err != nil || !strings.Contains(string(got), "queued.wav") {
+		t.Errorf("afplay log = %q, %v; want the queued speech", got, err)
+	}
+	<-recorded
+}
+
+func TestAStuckPlaybackLockDoesNotBlockRecording(t *testing.T) {
+	testutil.PrependPath(t, "testdata/bin")
+	isolateTTSActivityDir(t)
+
+	held, err := os.OpenFile(ttsproto.LockPath(), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { held.Close() })
+	if err := syscall.Flock(int(held.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "audio.wav")
+	done := make(chan error, 1)
+	go func() { done <- NewRecorder(out, false).Record() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Record() = %v", err)
+		}
+	case <-time.After(playbackLockWait + 5*time.Second):
+		t.Fatal("Record() is still waiting for the stuck lock")
+	}
+	if _, err := os.Stat(out); err != nil {
+		t.Errorf("nothing was recorded: %v", err)
+	}
 }

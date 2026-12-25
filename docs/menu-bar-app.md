@@ -53,18 +53,21 @@ Skip this if Homebrew is already installed. The app checks, and links you back h
    shows and post it as an [issue](https://github.com/iksnerd/ava/issues) or send it to whoever
    pointed you to Ava.
 
-Check: the Setup card goes away. Click **Speak a Test Phrase** at the bottom of the panel, and a
-natural voice speaks. The first time takes a few seconds while the voice engine starts.
+Check: the Setup card goes away. Click the **⋯** button at the bottom of the panel, then **Speak a
+Test Phrase**, and a natural voice speaks. The first time takes a few seconds while the voice engine starts.
 
 ## 5. Dictate
 
 1. Click in the app you want to type into, where the text should go.
 2. Click the waveform, then **Dictate**. The panel closes and Ava starts listening; nothing shows
    on screen.
-3. Say a sentence, then stay quiet for 2 seconds. A short pop sound means it has finished, and the
-   text is pasted where you clicked.
+3. Say a sentence, then stay quiet for a second or two. A short pop sound means it has finished, and the
+   text is pasted where you clicked. To finish sooner, click the microphone icon that the menu bar
+   shows while recording, then **Stop**.
 
 - The first time, macOS asks whether **Ava** may use the **Microphone**. Click **Allow**.
+- macOS may also ask whether **Ava** may control **System Events**, which does the pasting. Click
+  **Allow**.
 - Pasting needs **Accessibility**. If macOS says Ava wants to control your computer, open System
   Settings → Privacy & Security → **Accessibility**, turn **Ava** on, and dictate again.
 

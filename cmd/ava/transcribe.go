@@ -51,6 +51,7 @@ func newTranscribeCmd() *cobra.Command {
 				return err
 			}
 			audioCheck()
+			model := resolveModel(model)
 			if err := validateModel(model); err != nil {
 				return err
 			}
@@ -112,7 +113,7 @@ func newTranscribeCmd() *cobra.Command {
 
 	flags := cmd.Flags()
 	flags.StringVar(&language, "lang", "en", languageUsage)
-	flags.StringVar(&model, "model", "base", modelSizeUsage)
+	flags.StringVar(&model, "model", "", modelSizeUsage)
 	flags.StringVar(&output, "output", "", "Also write the transcript to this file")
 	flags.IntVar(&beamSize, "beam-size", 0, beamSizeUsage)
 	flags.BoolVar(&trace, "trace", false, traceUsage)
@@ -125,7 +126,7 @@ func newTranscribeCmd() *cobra.Command {
 		})
 	_ = cmd.RegisterFlagCompletionFunc("model",
 		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-			return []string{"base", "tiny"}, cobra.ShellCompDirectiveNoFileComp
+			return modelNames, cobra.ShellCompDirectiveNoFileComp
 		})
 
 	// The positional is always an audio file.

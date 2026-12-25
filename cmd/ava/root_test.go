@@ -84,9 +84,29 @@ func TestSigtermWhileRecordingCancelsAndKillsSox(t *testing.T) {
 	}
 }
 
-func TestSigintWhileTranscribingCancels(t *testing.T) {
+// The menu bar's Stop and a second run of the Raycast script are both one
+// SIGINT, and may land after the recording ended on its own: they must not
+// throw the transcript away.
+func TestFirstSigintWhileTranscribingKeepsGoing(t *testing.T) {
 	r := driveInterrupts(t, phaseTranscribing, syscall.SIGINT)
-	if r.stops != 0 || !r.cleaned || r.exitCode != 0 || !strings.Contains(r.out, "Transcription cancelled.") {
+	if r.kills != 0 || r.cleaned || r.exitCode != -1 {
+		t.Errorf("got %+v, want the transcription left running", r)
+	}
+	if !strings.Contains(r.out, "Still transcribing") {
+		t.Errorf("output %q does not say how to cancel", r.out)
+	}
+}
+
+func TestSecondSigintWhileTranscribingCancels(t *testing.T) {
+	r := driveInterrupts(t, phaseTranscribing, syscall.SIGINT, syscall.SIGINT)
+	if !r.cleaned || r.exitCode != 0 || !strings.Contains(r.out, "Transcription cancelled.") {
+		t.Errorf("got %+v, want transcription cancelled, exit 0", r)
+	}
+}
+
+func TestSigtermWhileTranscribingCancels(t *testing.T) {
+	r := driveInterrupts(t, phaseTranscribing, syscall.SIGTERM)
+	if !r.cleaned || r.exitCode != 0 || !strings.Contains(r.out, "Transcription cancelled.") {
 		t.Errorf("got %+v, want transcription cancelled, exit 0", r)
 	}
 }

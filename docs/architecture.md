@@ -106,6 +106,8 @@ Every process that speaks (the CLI, the MCP server, the hooks and the menu bar t
 - An activity marker in `/tmp/ava-tts-active` exists for the whole synthesis and playback window.
 - Playback holds an exclusive `flock(2)` on `/tmp/ava-tts-playback.lock`, so concurrent speaks queue instead of overlapping.
 
+A dictation holds the same lock while the mic is open, so speech asked for meanwhile plays after the recording. It waits at most a second for the lock and then records anyway.
+
 A speak killed with SIGKILL cannot remove its marker, so markers whose owning process is gone are reaped on the next stop or speak (`ReapStale` in `internal/ttscontrol`). `internal/speaker`'s package comment has the details.
 
 ### One source for shared constants

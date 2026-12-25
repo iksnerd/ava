@@ -14,7 +14,7 @@ Needs an Apple Silicon Mac and [Homebrew](https://brew.sh).
 curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh | bash
 ava setup            # sox, whisper-cli, uv, the speech model and the Kokoro voice (about 1.7 GB)
 ava speak "hello"    # the first run starts the engine, a few seconds
-ava                  # dictate: speak, pause for 2 seconds, the text is pasted at your cursor
+ava                  # dictate: speak, pause for a second, the text is pasted at your cursor
 ```
 
 macOS asks for Microphone access (for the app you ran it from) and Accessibility (to paste; `--no-paste` leaves the text on the clipboard). `ava setup --skip-engine` installs dictation only.
@@ -23,7 +23,7 @@ Prefer no Terminal? Download [`Ava.dmg`](https://github.com/iksnerd/ava/releases
 
 ## What it does
 
-- **Dictation.** Records until 2 seconds of silence, transcribes, pastes at the cursor. About 1.3 s for 20 seconds of audio with the default `base.en` model on an M3 Pro.
+- **Dictation.** Records until 1.2 seconds of silence (120 seconds at most), transcribes, pastes at the cursor. About 1.3 s for 20 seconds of audio with the `base.en` model on an M3 Pro; `ava setup-model --model small` installs a more accurate one, used from then on.
 - **Speech.** `ava speak`, the MCP server, the hooks and the menu bar all use one Kokoro server, one global mute and one playback lock, so two never talk over each other. 28 voices, blendable.
 - **Transcription.** `ava transcribe file.wav`, with text, SRT, WebVTT or JSON output.
 - **Page narration.** With [chrome-devtools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp), `speak_accessibility_tree` reads a page the way a screen reader does and reports what only shows up when you listen, such as repeated "read more" links or skipped heading levels.

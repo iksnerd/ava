@@ -16,7 +16,7 @@ by hand. If it still fails, check the input device in System Settings → Sound.
 ## `no speech detected`
 
 Cause: audio was captured but the transcriber found no words. Silence detection
-needs 2 seconds below a 1% threshold, so a noisy room can keep the recording
+needs 1.2 seconds below a 1% threshold, so a noisy room can keep the recording
 going longer than expected.
 
 Fix: speak after the audio cue, and check the input level in System Settings →
@@ -43,16 +43,19 @@ brew install whisper-cpp
 ```bash
 ava setup-model               # or: make setup-model, from a checkout
 ava setup-model --model tiny  # if you run with --model tiny
+ava setup-model --model small # if you run with --model small
 ```
 
-Downloads `ggml-base.en.bin` (141MB) or `ggml-tiny.en.bin` (74MB) to
+Downloads `ggml-base.en.bin` (141MB), `ggml-tiny.en.bin` (74MB) or
+`ggml-small.en-q5_1.bin` (181MB) to
 `~/.local/share/whisper-cpp/`.
 
 ## Transcription feels slow
 
 Cause: whisper.cpp reloads the model on every run.
 
-Fix: `--model tiny` trades accuracy for speed.
+Fix: `--model tiny` trades accuracy for speed. If you installed the `small`
+model it is used by default; `--model base` goes back to the faster one.
 
 ## Speech falls back to the robotic macOS voice
 

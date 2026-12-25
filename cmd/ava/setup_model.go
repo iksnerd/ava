@@ -39,6 +39,8 @@ type whisperModel struct {
 var whisperModels = map[string]whisperModel{
 	"base": {baseModel, 147964211, "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"},
 	"tiny": {tinyModel, 77704715, "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f"},
+	// Five-bit quantized: a third of the full small.en, for much the same text.
+	"small": {smallModel, 190098681, "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"},
 }
 
 func modelURL(m whisperModel) string {
@@ -47,19 +49,20 @@ func modelURL(m whisperModel) string {
 
 // newSetupModelCmd downloads one whisper.cpp model and nothing else. `setup`
 // does this for base.en as one of its three steps; this is the command to
-// reach for when the model is the only thing missing, or for the tiny model,
-// which `setup` does not fetch.
+// reach for when the model is the only thing missing, or for the tiny and
+// small models, which `setup` does not fetch.
 func newSetupModelCmd() *cobra.Command {
 	var model string
 
 	cmd := &cobra.Command{
 		Use:   "setup-model",
-		Short: "Download a whisper.cpp model (base or tiny)",
+		Short: "Download a whisper.cpp model (base, tiny or small)",
 		Long: "Downloads a whisper.cpp model to ~/" + modelDirRel + "/, from a pinned\n" +
 			"revision, and verifies its sha256 before installing it.\n\n" +
 			"Skipped if the model is already there, so re-running is cheap.",
 		Example: "  ava setup-model\n" +
-			"  ava setup-model --model tiny",
+			"  ava setup-model --model tiny\n" +
+			"  ava setup-model --model small",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -70,10 +73,10 @@ func newSetupModelCmd() *cobra.Command {
 			return installModel(cmd.OutOrStdout(), model)
 		},
 	}
-	cmd.Flags().StringVar(&model, "model", "base", modelSizeUsage)
+	cmd.Flags().StringVar(&model, "model", "base", "Model to download: tiny, base or small")
 	_ = cmd.RegisterFlagCompletionFunc("model",
 		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-			return []string{"base", "tiny"}, cobra.ShellCompDirectiveNoFileComp
+			return modelNames, cobra.ShellCompDirectiveNoFileComp
 		})
 	return cmd
 }

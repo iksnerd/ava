@@ -1,86 +1,103 @@
 import SwiftUI
 
-/// A System-Settings-style row: a colored SF Symbol badge, a title (+ optional
-/// subtitle), and trailing content. The shared shape every setting in this
-/// app is built from, instead of each row hand-rolling its own HStack.
-struct SettingsRow<Trailing: View>: View {
-    let icon: String
-    let tint: Color
-    let title: String
-    var subtitle: String?
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 22, height: 22)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-
-            // Fixed width (not maxWidth) so a long title/subtitle truncates
-            // predictably instead of stealing space the trailing controls need —
-            // without this, trailing content can get pushed out and clipped entirely.
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(width: 88, alignment: .leading)
-
-            Spacer(minLength: 4)
-            trailing
+extension View {
+    /// Liquid Glass on macOS 26+, the pre-26 bordered look otherwise. For
+    /// controls only: the panel itself is already glass there.
+    @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
+        if #available(macOS 26.0, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
         }
-        // The title lives in a sibling view from the control, so VoiceOver read
-        // the two separately: "slider, 50 percent" with no way to tell which
-        // slider. Combining them makes the row announce "Volume, 50 percent".
-        // Ironic omission in the repo that ships `ava a11y`.
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(subtitle.map { "\(title), \($0)" } ?? title)
     }
 }
 
-/// Groups a stack of rows into a subtly-inset rounded card, native-settings-style.
-struct SectionCard<Content: View>: View {
-    var header: String?
+extension Menu {
+    /// A menu drawn like a small glass button. A Menu ignores the glass button
+    /// styles, so on macOS 26+ the effect goes on the control itself.
+    @MainActor @ViewBuilder func glassMenu() -> some View {
+        if #available(macOS 26.0, *) {
+            menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .frame(width: 32, height: 20)
+                .contentShape(Rectangle())
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 6))
+        } else {
+            menuStyle(.button)
+                .buttonStyle(.bordered)
+                .menuIndicator(.hidden)
+                .controlSize(.small)
+                .fixedSize()
+        }
+    }
+}
+
+/// Renders neighbouring glass controls as one group on macOS 26+. No spacing
+/// of its own, so they never blend into each other.
+struct GlassGroup<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let header {
-                Text(header)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .padding(.leading, 4)
-                    .padding(.bottom, 5)
-            }
-            VStack(spacing: 11) {
-                content
-            }
-            .padding(10)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        if #available(macOS 26.0, *) {
+            GlassEffectContainer(spacing: 0) { content }
+        } else {
+            content
         }
     }
 }
 
-/// A small colored status capsule, e.g. for the server's running/stopped state.
-struct StatusBadge: View {
-    let text: String
-    let color: Color
+/// The small heading over a group of controls.
+struct SectionTitle: View {
+    let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
 
     var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(text).font(.system(size: 11, weight: .medium))
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One line of a slider setting: its name, the slider, and the value it is at.
+/// `accessory` sits after the value.
+struct SliderRow<Accessory: View>: View {
+    let title: String
+    let value: Binding<Double>
+    let range: ClosedRange<Double>
+    let valueText: String
+    let spokenLabel: String
+    let spokenValue: String
+    var titleWidth: CGFloat = 52
+    var isDisabled = false
+    @ViewBuilder var accessory: Accessory
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .lineLimit(1)
+                .frame(width: titleWidth, alignment: .leading)
+                .accessibilityHidden(true)
+            Slider(value: value, in: range) { Text(title) }
+                .labelsHidden()
+                .controlSize(.small)
+                .disabled(isDisabled)
+                // A disabled slider still renders at its stored position,
+                // which would show a number that is not in effect.
+                .opacity(isDisabled ? 0.35 : 1)
+                .accessibilityLabel(spokenLabel)
+                .accessibilityValue(spokenValue)
+            Text(valueText)
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 48, alignment: .trailing)
+                .accessibilityHidden(true)
+            accessory
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.15), in: Capsule())
-        .foregroundStyle(color)
     }
 }

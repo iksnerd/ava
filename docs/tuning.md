@@ -135,7 +135,7 @@ request does.
 
 | Flag | Value | Why |
 | --- | --- | --- |
-| `-m` | the model path | `base.en` by default, `tiny.en` with `--model tiny` |
+| `-m` | the model path | `small.en` (quantized) if installed, else `base.en`; `--model` picks one |
 | `-f` | the audio file | 16kHz mono WAV, which `internal/audio` guarantees |
 | `-t` | `8` | Threads. The binary defaults to 4 |
 | `-nt` | none | No timestamps, so stdout *is* the transcript. With `--format srt\|vtt\|json` it is replaced by `-oj -of <temp>`, and the captions are rendered from the JSON |
@@ -161,7 +161,8 @@ echo "Kubernetes, kubectl, Istio, Prometheus, Grafana" > ~/.whisper-context
 ```
 
 `--context path/to/file` takes precedence over `~/.whisper-context`. This is
-how you stop it writing "cube control". See
+how you stop it writing "cube control". Keep it under about 900 characters:
+whisper.cpp takes 224 tokens and drops the earliest words past that. See
 [`cli.md`](cli.md#context-files).
 
 ### Flags the wrapper does not expose
@@ -198,7 +199,9 @@ Set in `internal/audio` and `internal/recording`, not configurable at runtime:
 - **`norm -3`** peak normalisation, applied in the same `sox` call as capture
 - **0.1 seconds above a 1% threshold** starts it, so faint noise before you speak
   is not kept and does not start the countdown below
-- **2 seconds below a 1% threshold** ends the recording
+- **1.2 seconds below a 1% threshold** ends the recording
+- **120 seconds** ends it whatever the input, as a `trim` effect before the
+  silence one, so a sox left behind by a killed `ava` stops too
 - **`--highpass-hz`** on `ava monitor` only. The flag defaults to `0`, which
   means "use the built-in default" of 80Hz; `0` does not disable it. It matters
   more for loopback capture than for a microphone, since loopback audio runs

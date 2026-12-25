@@ -31,6 +31,7 @@ Without a checkout, delete those paths by hand; stop the server first with
 ```bash
 rm ~/.local/share/whisper-cpp/ggml-base.en.bin   # 141 MB
 rm ~/.local/share/whisper-cpp/ggml-tiny.en.bin   # 74 MB, if you fetched it
+rm ~/.local/share/whisper-cpp/ggml-small.en-q5_1.bin   # 181 MB, if you fetched it
 ```
 
 `~/.local/share/whisper-cpp/` is whisper.cpp's conventional location, not this

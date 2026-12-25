@@ -58,8 +58,10 @@ func (c *Client) Transcribe(opts stt.Options) (string, error) {
 		// repo sees, so it names the command that fixes it rather than a
 		// make target they have no checkout to run.
 		fix := "ava setup-model"
-		if strings.Contains(filepath.Base(c.ModelPath), "tiny") {
-			fix += " --model tiny"
+		for _, size := range []string{"tiny", "small"} {
+			if strings.Contains(filepath.Base(c.ModelPath), size) {
+				fix += " --model " + size
+			}
 		}
 		return "", fmt.Errorf("whisper model not found at %s.\n"+
 			"Download it with:\n"+

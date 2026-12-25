@@ -41,5 +41,5 @@ func PlaySound(soundPath string, enabled bool) {
 		return
 	}
 	cmd := exec.Command("afplay", soundPath)
-	cmd.Run() // Ignore errors, just background play
+	_ = cmd.Start() // not waited for: the sound outlives ava, and errors are ignored
 }

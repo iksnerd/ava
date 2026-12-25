@@ -2,20 +2,28 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/iksnerd/ava/pkg/mlx"
 )
 
 const (
-	baseModel = "ggml-base.en.bin"
-	tinyModel = "ggml-tiny.en.bin"
+	baseModel  = "ggml-base.en.bin"
+	tinyModel  = "ggml-tiny.en.bin"
+	smallModel = "ggml-small.en-q5_1.bin"
 )
 
-// validateModel checks the --model flag against the two local whisper.cpp
-// models this ships with.
+// modelNames are the values --model takes.
+var modelNames = []string{"base", "tiny", "small"}
+
+// validateModel checks the --model flag against the local whisper.cpp models
+// ava can install.
 func validateModel(model string) error {
-	if model != "base" && model != "tiny" {
-		return fmt.Errorf("invalid model: %s (use 'base' or 'tiny')", model)
+	if !slices.Contains(modelNames, model) {
+		return fmt.Errorf("invalid model: %s (use %s)", model, strings.Join(modelNames, ", "))
 	}
 	return nil
 }
@@ -30,7 +38,7 @@ const (
 	serverURLUsage = "mlx-engine base URL (default " + mlx.DefaultServerURL + ")"
 	speedUsage     = "Speech rate multiplier (default: the configured speed)"
 	languageUsage  = "Language code: en, es, fr, de, etc."
-	modelSizeUsage = "Model size: base or tiny"
+	modelSizeUsage = "Model size: tiny, base or small; unset picks small when installed, else base"
 )
 
 // validateBeamSize rejects a negative --beam-size. Zero means "not set", so
@@ -45,8 +53,24 @@ func validateBeamSize(n int) error {
 // selectModelFile maps the --model flag to the whisper.cpp model filename
 // under ~/.local/share/whisper-cpp/.
 func selectModelFile(modelName string) string {
-	if modelName == "tiny" {
+	switch modelName {
+	case "tiny":
 		return tinyModel
+	case "small":
+		return smallModel
 	}
 	return baseModel
+}
+
+// resolveModel is the model to transcribe with: the one asked for, or with
+// none asked for, small when it is installed and base otherwise.
+func resolveModel(model string) string {
+	if model != "" {
+		return model
+	}
+	home, err := os.UserHomeDir()
+	if err == nil && modelPresent(filepath.Join(home, modelDirRel, smallModel), whisperModels["small"]) {
+		return "small"
+	}
+	return "base"
 }

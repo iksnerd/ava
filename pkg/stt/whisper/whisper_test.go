@@ -62,6 +62,10 @@ func TestTranscribeModelNotFoundNamesTheTinyModel(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "setup-model --model tiny") {
 		t.Errorf("a missing tiny model should point at `setup-model --model tiny`, got %v", err)
 	}
+	_, err = NewClient("/nonexistent/ggml-small.en-q5_1.bin").Transcribe(stt.Options{})
+	if err == nil || !strings.Contains(err.Error(), "setup-model --model small") {
+		t.Errorf("a missing small model should point at `setup-model --model small`, got %v", err)
+	}
 }
 
 func TestTranscribeSuccess(t *testing.T) {

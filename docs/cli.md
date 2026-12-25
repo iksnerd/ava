@@ -15,7 +15,7 @@ ava
 
 | Flag | Default | Does |
 |---|---|---|
-| `--model` | `base` | `base` (141MB) or `tiny` (74MB, faster, less accurate) |
+| `--model` | `small` if installed, else `base` | `tiny` (74MB, fastest), `base` (141MB) or `small` (181MB, most accurate, slowest) |
 | `--lang` | `en` | Language code: `en`, `es`, `fr`, `de`, … |
 | `--beam-size` | whisper's (5) | Beam width; lower is faster and less accurate. See [tuning](tuning.md#whispercpp-speech-to-text) |
 | `--context` | none | Path to a context file (see below) |
@@ -30,7 +30,9 @@ ava
 ava --dir ~/projects/app --lang en --model base --output transcript.txt
 ```
 
-Ctrl+C while recording stops the recording and transcribes what was captured. A second Ctrl+C, or SIGTERM, cancels instead. Ctrl+C while transcribing cancels.
+A recording ends after 1.2 seconds of quiet, or at 120 seconds, and what was captured is transcribed. Speech that other sessions ask for while the mic is open plays afterwards.
+
+Ctrl+C while recording stops the recording and transcribes what was captured. A second Ctrl+C cancels instead. While transcribing, the first Ctrl+C only says that it is still working and the second cancels. SIGTERM, or closing the terminal (SIGHUP), cancels at any point before the text is delivered.
 
 ## Speak
 
@@ -229,6 +231,7 @@ speech uses the macOS `say` voice.
 ```bash
 ava setup-model               # base.en (~141 MB)
 ava setup-model --model tiny  # tiny.en (~74 MB), for --model tiny
+ava setup-model --model small # small.en, quantized (~181 MB), used by default once installed
 ```
 
 Downloads one whisper.cpp model to `~/.local/share/whisper-cpp/` and nothing
@@ -355,3 +358,7 @@ ava --context app.whisper-context
 `ava` reads `~/.whisper-context` on its own. A file in the current directory is
 not picked up by name: pass it with `--context path/to/file`, which takes
 precedence over the global one.
+
+whisper.cpp takes at most 224 tokens of context, roughly 900 characters, and
+drops the earliest words of a longer file. `ava` warns when a file is probably
+over that, and when a `--context` file cannot be read.

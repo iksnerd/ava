@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // Dictation shares its temp root with ava monitor, whose call transcripts
@@ -49,5 +50,51 @@ func TestConcurrentDictationsGetSeparateDirs(t *testing.T) {
 	defer cleanB()
 	if a == b {
 		t.Errorf("two dictations share %s, so they overwrite each other's recording", a)
+	}
+}
+
+// A dictation that was SIGKILLed never removes its directory, and the
+// recording in it. The next one does, once it is too old to be in use.
+func TestANewDictationRemovesStaleOnes(t *testing.T) {
+	root := t.TempDir()
+	old := time.Now().Add(-2 * time.Hour)
+	entry := func(name string, isDir bool, modified time.Time) string {
+		t.Helper()
+		path := filepath.Join(root, name)
+		var err error
+		if isDir {
+			err = os.Mkdir(path, 0o755)
+		} else {
+			err = os.WriteFile(path, nil, 0o644)
+		}
+		if err == nil {
+			err = os.Chtimes(path, modified, modified)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	stale := entry("dictate-stale", true, old)
+	kept := []string{
+		entry("dictate-recent", true, time.Now()),
+		entry("dictate-file", false, old),
+		entry("monitor-logs", true, old),
+		entry("transcript.txt", false, old),
+	}
+
+	_, cleanup, err := newDictationDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Errorf("the stale dictation directory is still there: %v", err)
+	}
+	for _, path := range kept {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", filepath.Base(path), err)
+		}
 	}
 }

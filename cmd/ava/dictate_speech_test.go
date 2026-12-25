@@ -8,6 +8,7 @@ import (
 
 	"github.com/iksnerd/ava/internal/testutil"
 	"github.com/iksnerd/ava/internal/ttscontrol"
+	"github.com/iksnerd/ava/internal/ttsproto"
 )
 
 // whisper answers silence with punctuation or a marker rather than nothing,
@@ -40,6 +41,7 @@ func TestDictationDeliversOnlyTranscriptsWithWords(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv(ttscontrol.ActivityDirEnv, t.TempDir())
+			t.Setenv(ttsproto.LockPathEnv, filepath.Join(t.TempDir(), "playback.lock"))
 			model := filepath.Join(home, ".local/share/whisper-cpp", selectModelFile("base"))
 			if err := os.MkdirAll(filepath.Dir(model), 0755); err != nil {
 				t.Fatal(err)

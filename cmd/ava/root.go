@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -23,7 +24,8 @@ import (
 )
 
 // newDictationDir makes this run's own directory under root and returns a
-// cleanup that removes only that. root is internal/audio's TempDir, shared
+// cleanup that removes only that. It first removes what killed dictations left.
+// root is internal/audio's TempDir, shared
 // with ava monitor, which keeps its call transcripts there: removing the
 // whole root, as dictation used to, unlinked a live call's transcript. A
 // directory per run also keeps two dictations from sharing one prompt.wav.
@@ -31,11 +33,45 @@ func newDictationDir(root string) (dir string, cleanup func(), err error) {
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return "", nil, fmt.Errorf("failed to create %s: %w", root, err)
 	}
-	dir, err = os.MkdirTemp(root, "dictate-*")
+	removeStaleDictationDirs(root)
+	dir, err = os.MkdirTemp(root, dictationDirPrefix+"*")
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to create temp directory: %w", err)
 	}
 	return dir, func() { os.RemoveAll(dir) }, nil
+}
+
+const (
+	dictationDirPrefix = "dictate-"
+	// staleDictationAge is far past what a live dictation can reach: recording
+	// is capped at two minutes and transcription takes seconds.
+	staleDictationAge = time.Hour
+)
+
+// removeStaleDictationDirs removes the directories, recordings included, of
+// dictations that died without cleaning up. A failure is reported and does not
+// stop the dictation about to start.
+func removeStaleDictationDirs(root string) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "⚠️ Could not look for old recordings in %s: %v\n", root, err)
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), dictationDirPrefix) {
+			continue
+		}
+		info, err := entry.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			continue // its own dictation just removed it
+		}
+		if err == nil && time.Since(info.ModTime()) > staleDictationAge {
+			err = os.RemoveAll(filepath.Join(root, entry.Name()))
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "⚠️ Could not remove an old recording: %v\n", err)
+		}
+	}
 }
 
 // options holds the parsed --flag values for the root command's RunE.
@@ -79,7 +115,7 @@ func newRootCmd() *cobra.Command {
 	flags.StringVar(&opts.contextFile, "context", "", "Path to context file (optional)")
 	flags.StringVar(&opts.outputFile, "output", "", "Output file for transcription (optional)")
 	flags.StringVar(&opts.workDir, "dir", "", "Run as if started from this directory (affects --context discovery)")
-	flags.StringVar(&opts.modelName, "model", "base", modelSizeUsage)
+	flags.StringVar(&opts.modelName, "model", "", modelSizeUsage)
 	flags.StringVar(&opts.language, "lang", "en", languageUsage)
 	flags.IntVar(&opts.beamSize, "beam-size", 0, beamSizeUsage)
 	flags.BoolVar(&opts.noPaste, "no-paste", false, "Copy to the clipboard but don't paste")
@@ -183,21 +219,34 @@ type recordingControl interface {
 //     "press Ctrl+C to stop"). It does not exit: sox finalizes the file and
 //     run goes on to transcribe it. A terminal's Ctrl+C reaches sox on its
 //     own as well; Stop covers a SIGINT sent to ava alone.
-//   - Recording, a second SIGINT, or SIGTERM (a kill is not a request to
-//     transcribe): cancel. sox is killed so the mic never stays open.
-//   - Starting or transcribing: cancel, nothing has been delivered.
+//   - Recording, a second SIGINT, SIGTERM or SIGHUP (a kill or a closed
+//     terminal is not a request to transcribe): cancel. sox is killed so the
+//     mic never stays open.
+//   - Starting: cancel, nothing has been recorded.
+//   - Transcribing, first SIGINT: say how to cancel and carry on. The menu
+//     bar's Stop and the Raycast script's second run send one SIGINT, which
+//     can arrive after the recording ended on its own. A second SIGINT, or
+//     SIGTERM or SIGHUP, cancels.
 //   - Delivering: nothing. The transcript is printed and being copied, so
 //     "cancelled" would be false; run finishes on its own.
 //
 // A cancel cleans up and exits 0 (a deliberate cancel, as before).
 func newInterruptHandler(phase *atomic.Int32, rec recordingControl, showStatus bool, cleanup func(), exit func(int)) func(os.Signal) {
 	stopRequested := false
+	cancelExplained := false
 	return func(sig os.Signal) {
 		var msg string
 		switch dictationPhase(phase.Load()) {
 		case phaseDelivering:
 			return
 		case phaseTranscribing:
+			if sig == syscall.SIGINT && !cancelExplained {
+				cancelExplained = true
+				if showStatus {
+					fmt.Println("\n⏳ Still transcribing. Press Ctrl+C again to cancel.")
+				}
+				return
+			}
 			msg = "Transcription cancelled."
 		default:
 			if sig == syscall.SIGINT && !stopRequested && dictationPhase(phase.Load()) == phaseRecording {
@@ -221,6 +270,7 @@ func newInterruptHandler(phase *atomic.Int32, rec recordingControl, showStatus b
 
 // run is the root command's RunE body: record, transcribe, output.
 func run(opts options) error {
+	opts.modelName = resolveModel(opts.modelName)
 	if err := validateModel(opts.modelName); err != nil {
 		return err
 	}
@@ -249,7 +299,7 @@ func run(opts options) error {
 	recorder := recording.NewRecorder(audioPath, !opts.noSound)
 	handle := newInterruptHandler(&phase, recorder, opts.showStatus, cleanup, os.Exit)
 	sigs := make(chan os.Signal, 4)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
 		for sig := range sigs {
 			handle(sig)
@@ -288,7 +338,7 @@ func run(opts options) error {
 		// wrapper or script could tell it apart from a successful run. The
 		// overwhelmingly common cause is the Microphone permission, which is
 		// silent: sox "succeeds" and writes nothing.
-		return fmt.Errorf("no audio recorded — check Microphone permission for " +
+		return fmt.Errorf("no audio recorded — if you did speak, check Microphone permission for " +
 			"whatever you ran this from (System Settings → Privacy & Security → " +
 			"Microphone), or pick an input device in Sound settings")
 	}
@@ -302,7 +352,10 @@ func run(opts options) error {
 	if homeDir, err := os.UserHomeDir(); err == nil {
 		globalContextPath = filepath.Join(homeDir, ".whisper-context")
 	}
-	contextPrompt, contextMsg := loadContextPrompt(opts.contextFile, globalContextPath)
+	contextPrompt, contextMsg, contextWarning := loadContextPrompt(opts.contextFile, globalContextPath)
+	if contextWarning != "" {
+		fmt.Fprintf(os.Stderr, "⚠️ %s\n", contextWarning)
+	}
 	if opts.showStatus && contextMsg != "" {
 		fmt.Println(contextMsg)
 	}

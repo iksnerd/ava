@@ -79,6 +79,12 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- Dictate runs ava as a child, so macOS asks for these in this app's
+         name and refuses without saying why when the key is missing. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Ava records from the microphone to transcribe what you dictate.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Ava asks System Events to paste the dictated text at your cursor.</string>
     <key>NSServices</key>
     <array>
         <dict>

@@ -1,14 +1,19 @@
 package recording
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"os"
 	"os/exec"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/iksnerd/ava/internal/audio"
 	"github.com/iksnerd/ava/internal/procutil"
 	"github.com/iksnerd/ava/internal/ttscontrol"
+	"github.com/iksnerd/ava/internal/ttsproto"
 )
 
 // Recorder handles audio recording with silence detection
@@ -37,6 +42,12 @@ func (r *Recorder) Stop() { r.signal(syscall.SIGINT) }
 // and the file is not usable. For a cancel, never for a stop.
 func (r *Recorder) Kill() { r.signal(syscall.SIGKILL) }
 
+func (r *Recorder) isStopped() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.stopped
+}
+
 func (r *Recorder) signal(sig syscall.Signal) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -47,11 +58,22 @@ func (r *Recorder) signal(sig syscall.Signal) {
 }
 
 // silenceEffects trims to the speech: recording starts at the first 0.1s above
-// 1% and stops after 2s below it (a MacBook microphone peaked at only 6% for
+// 1% and stops after 1.2s below it (a MacBook microphone peaked at only 6% for
 // ordinary speech, too close to the old 3%). Both thresholds are the same on purpose: with
 // a lower one to start, faint noise began the stop countdown before anyone
 // had spoken.
-var silenceEffects = []string{"silence", "1", "0.1", "1%", "1", "2.0", "1%"}
+var silenceEffects = []string{"silence", "1", "0.1", "1%", "1", "1.2", "1%"}
+
+// recordingEffects caps a recording at 120s of input, then applies
+// silenceEffects. The cap is inside sox so that it also ends a sox left behind
+// by an ava that was killed. trim goes first: after silence it would count only
+// the audio kept, and never end an input that stays quiet.
+var recordingEffects = append([]string{"trim", "0", "120"}, silenceEffects...)
+
+// playbackLockWait bounds the wait for speech to release the playback lock.
+// StopSpeaking has just cancelled whatever was playing, so it is normally free
+// at once; a stuck holder must not stop anyone dictating.
+const playbackLockWait = time.Second
 
 // NewRecorder creates a new audio recorder
 func NewRecorder(outputPath string, playSound bool) *Recorder {
@@ -63,9 +85,13 @@ func NewRecorder(outputPath string, playSound bool) *Recorder {
 
 // Record starts recording with sox
 //   - Waits for a voice: nothing is kept until the input passes 1%
-//   - Stops after 2.0s of silence at 1% threshold, or when Stop is called
+//   - Stops after 1.2s of silence at 1% threshold, or when Stop is called
 //     (the dictation's Ctrl+C), keeping what was captured
+//   - Stops at 120s whatever it hears
 //   - Peak-normalizes to -3dB before writing OutputPath
+//
+// The playback lock is held for as long as the mic is open, so speech asked
+// for meanwhile (a hook, another session) queues and plays afterwards.
 //
 // Capture and normalization run as one sox effects chain rather than two
 // separate invocations: the rate/channel conversion a later resample step
@@ -80,12 +106,24 @@ func (r *Recorder) Record() error {
 	// mic while sox is capturing.
 	ttscontrol.StopSpeaking()
 
+	ctx, cancel := context.WithTimeout(context.Background(), playbackLockWait)
+	defer cancel()
+	release, err := ttscontrol.LockPlayback(ctx, ttsproto.LockPath(), r.isStopped)
+	switch {
+	case err == nil:
+		defer release()
+	case !errors.Is(err, ttscontrol.ErrLockAbandoned):
+		fmt.Fprintf(os.Stderr, "⚠️ Recording anyway, speech may be picked up by the mic: %v\n", err)
+	}
+
 	// Play the start cue and let it finish before sox starts listening. sox
 	// has no lead-in (it starts capturing immediately, not after the first
 	// sound), so backgrounding this would let the beep itself bleed into
 	// the recording through the mic.
 	if r.PlaySound {
-		cmd := exec.Command("afplay", "/System/Library/Sounds/Blow.aiff")
+		// A 0.15s tick: the wait for a whole system sound was over a second in
+		// which nothing was listening.
+		cmd := exec.Command("afplay", "-t", "0.15", "/System/Library/Sounds/Tink.aiff")
 		cmd.Stdout = nil
 		cmd.Stderr = nil
 		cmd.Run()
@@ -93,7 +131,7 @@ func (r *Recorder) Record() error {
 
 	// Record with sox
 	cmd := exec.Command("sox", append(append([]string{"-d", "-r", audio.SampleRateHz, "-c", audio.Channels, r.OutputPath},
-		silenceEffects...), "norm", "-3")...)
+		recordingEffects...), "norm", "-3")...)
 
 	// Suppress sox output
 	closeSilence, err := procutil.Silence(cmd)

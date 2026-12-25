@@ -4,15 +4,21 @@ A macOS menu bar app (SwiftUI `MenuBarExtra`) for Ava's dictation and voice stac
 
 ## What it does
 
-- **Dictate**: runs `ava` to record, transcribe with whisper.cpp and paste at the cursor. Disabled when no `ava` binary is found.
-- **Read Aloud with Ava**: a macOS Service that speaks the selected text in any app that supports Services (TextEdit, Notes, Mail, Safari; not Chrome or Electron apps).
-- **Mute**: one global switch that silences the Claude Code hooks, Read Aloud and the panel's Test and Preview buttons. The **Toggle Ava Mute** Service flips it from any app or a global shortcut.
-- **Stop Speaking**: appears while anything is speaking and cancels it, queued speech included.
-- **Voice tuning**: speed, volume, voice, spoken-message length, and optional summarizing of long messages with a local Ollama model. Changes apply to the next spoken message.
-- **Engine**: shows the Kokoro server's status and has Start and Stop buttons.
-- **Set up Ava**: shown only when `ava setup --check` finds something missing. It runs `ava setup` and reports progress. Without Homebrew it links to brew.sh.
+The panel, top to bottom:
 
-The menu bar icon shows the state: a muted speaker while muted, a filled waveform while speaking, a plain waveform otherwise.
+- **Header**: what Ava is doing (Recording, Speaking, Muted, Engine stopped or Ready) and the mute button. Mute is one global switch: it silences the Claude Code hooks, Read Aloud and the voice preview and test phrase. The **Toggle Ava Mute** Service flips it from any app or a global shortcut.
+- **Set up Ava**: shown only when `ava setup --check` finds something missing. It runs `ava setup` and reports progress. Without Homebrew it links to brew.sh.
+- **Dictate**: runs `ava` to record, transcribe with whisper.cpp and paste at the cursor. It reads **Stop** while running; Stop ends the recording and the text is still transcribed and pasted. Disabled when no `ava` binary is found.
+- **Stop Speaking**: appears while anything is speaking and cancels it, queued speech included.
+- **Voice**: the voice with a preview button, speed and volume.
+- **Claude updates** (collapsed): how long the spoken messages may be, and optional summarizing of long ones with a local Ollama model.
+- **Footer**: the Kokoro engine's status with Start or Stop, and a **⋯** menu with **Speak a Test Phrase**, **Keyboard Settings…** and **Quit Ava**.
+
+Voice changes apply to the next spoken message. On macOS 26 the buttons use Liquid Glass; earlier versions get the bordered style.
+
+It also adds **Read Aloud with Ava**, a macOS Service that speaks the selected text in any app that supports Services (TextEdit, Notes, Mail, Safari; not Chrome or Electron apps).
+
+The menu bar icon shows the state: a muted speaker while muted, a filled waveform while speaking, a microphone while dictating from the app, a plain waveform otherwise.
 
 ## Get it
 
@@ -71,8 +77,14 @@ Changes are written, debounced, to `~/Library/Application Support/ava/config.jso
 
 ```
 AvaMenuBarApp.swift          entry point; hides the Dock icon; menu bar icon state
-SettingsView.swift           the panel UI
-Components.swift             SettingsRow, SectionCard, StatusBadge
+SettingsView.swift           the panel: layout, error banner, Dictate and Stop Speaking
+PanelHeader.swift            status line and mute
+SetupCard.swift              the Set up Ava card
+VoiceSection.swift           voice, preview, speed, volume
+ClaudeUpdatesSection.swift   spoken-message limits and LLM summary
+PanelFooter.swift            engine status, Start/Stop and the ⋯ menu
+Components.swift             glass button and menu styles, SectionTitle, SliderRow
+DictationController.swift    starts and stops the `ava` dictation process
 VoiceSettings.swift          load, save and merge config.json; polls for outside changes
 ServerController.swift       polls the engine's /health; Start and Stop
 Speech.swift                 runs scripts/speak.sh and stop-speaking.sh
