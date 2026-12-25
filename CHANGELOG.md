@@ -3,7 +3,7 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
-## Unreleased
+## [0.14.0] — 2026-12-25
 
 ### Added
 
@@ -676,6 +676,7 @@ failures that used to happen silently now say so.
 Initial release: the `local-whisper` CLI for dictation, with Raycast
 integration.
 
+[0.14.0]: https://github.com/iksnerd/ava/releases/tag/v0.14.0
 [0.13.1]: https://github.com/iksnerd/ava/releases/tag/v0.13.1
 [0.13.0]: https://github.com/iksnerd/ava/releases/tag/v0.13.0
 [0.12.1]: https://github.com/iksnerd/ava/releases/tag/v0.12.1
