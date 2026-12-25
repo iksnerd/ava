@@ -24,6 +24,10 @@ Start/stop/check the mlx-engine (Kokoro) server with `ava engine
 start`/`stop`/`status`, or the equivalent `make start-engine`/`stop-engine`/
 `status-engine` targets.
 
+Run from the checkout's root, `ava engine start` (and speech auto-start) uses the
+checkout's `scripts/`, not the installed bundle. To restart the engine someone is
+actually using, run it from `$HOME`.
+
 ## Build & Run
 
 ```bash

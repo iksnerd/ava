@@ -50,8 +50,13 @@ Pushing a `v*` tag starts CI. Once both test jobs pass, a third job builds the
 `ava` binary with GoReleaser and attaches it to the release.
 
 1. Move `CHANGELOG.md`'s `## [Unreleased]` section under the new version, and add
-   its link at the bottom.
-2. Commit, tag `vX.Y.Z`, push both.
+   its link at the bottom. Leave no empty `## [Unreleased]` heading above it, or
+   the release notes come out empty: check with `make release-notes`.
+2. Commit, push `main`, and run CI on it first: `gh workflow run ci.yml --ref main`.
+3. Once it passes, tag `vX.Y.Z` and push the tag.
+4. After the tag's CI has published the release, check out the tag with a clean
+   tree and run `make release-dmg`. It builds `Ava.dmg`, attaches it to the
+   release and adds it to `checksums.txt`.
 
 `make release-snapshot` builds what the tag would publish and publishes nothing.
 `make release-notes` prints the newest changelog section, which CI passes to
