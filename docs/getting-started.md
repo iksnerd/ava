@@ -6,7 +6,7 @@ transcription and the MCP server for Claude Code. Each step ends with a check.
 ← [Back to the README](../README.md)
 
 Other paths: for the menu bar app with no Terminal, see [the menu bar app](menu-bar-app.md). For
-the Claude Code voice hooks, live call transcripts or an Intel Mac, see
+live call transcripts or an Intel Mac, see
 [install from source](install-from-source.md).
 
 ## 1. Check the machine
@@ -93,6 +93,8 @@ switch to the app you want to type into first, then run `ava`.
 
 ## Next
 
+- **Hear when Claude Code finishes or needs you:** clone the repo and register two hooks. See
+  [the hooks setup](claude-code-voice-hooks.md#setup).
 - **Claude Code uses Ava's voice and transcription:**
   `claude mcp add -s user ava -- "$HOME/.local/bin/ava" mcp`, then restart Claude Code. See
   [mcp.md](mcp.md).

@@ -8,27 +8,62 @@ turn without watching the terminal.
 
 ## Setup
 
-The hooks live in this repo's `scripts/` directory, so they need a checkout.
-They speak through `ava speak`: build it with `make build` (the hooks find the
-checkout's `bin/ava`) or install a release (`ava` on PATH or in `~/.local/bin`).
-Without one, `speak.sh` exits non-zero and says so. Run `make setup-voice-hooks`
-once to create the hooks' Python environment.
+The hooks live in this repo's `scripts/` directory, so they need a checkout,
+even if `ava` itself came from a release.
 
-Add to `~/.claude/settings.json` (global, not per-project, so the hooks fire in
-every Claude Code session). Replace `/path/to/ava` with your checkout:
+1. **Install `ava`** on an Apple Silicon Mac with
+   [Homebrew](https://brew.sh), unless you have it already:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh | bash
+   ```
+
+2. **Install what `ava` and the hooks call:**
+
+   ```bash
+   ~/.local/bin/ava setup
+   brew install jq uv
+   ```
+
+3. **Clone the repo** to a folder you will keep, and build the hooks' Python
+   environment. The hooks use the installed `ava`; if you run `make build`, the
+   checkout's `bin/ava` wins over it.
+
+   ```bash
+   git clone https://github.com/iksnerd/ava.git
+   cd ava
+   make setup-voice-hooks
+   ```
+
+4. **Register the hooks** in `~/.claude/settings.json` (global, not
+   per-project, so they fire in every Claude Code session). Replace
+   `/path/to/ava` with your checkout, and merge with any hooks already there:
 
 ```json
 {
   "hooks": {
-    "Notification": [
-      { "hooks": [{ "type": "command", "command": "bash /path/to/ava/scripts/hook-notify.sh" }] }
-    ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "bash /path/to/ava/scripts/hook-stop.sh" }] }
+    ],
+    "Notification": [
+      {
+        "matcher": "^(?!idle_prompt$)",
+        "hooks": [{ "type": "command", "command": "bash /path/to/ava/scripts/hook-notify.sh" }]
+      }
     ]
   }
 }
 ```
+
+5. **Check the voice:** `bash /path/to/ava/scripts/speak.sh "Hooks are set up"`.
+   If you hear nothing, check that Ava is not muted.
+6. **Check the hooks:** restart Claude Code, ask it anything, and wait for
+   "Claude finished". `/hooks` inside Claude Code lists what it loaded.
+
+The `matcher` skips the `idle_prompt` notification, which Claude Code sends about
+a minute after a turn ends if you have not typed: the `Stop` hook has already
+announced that turn. Permission requests and the other notifications are still
+spoken. Remove the line to hear the reminder too.
 
 Both hooks prefix what they speak with the repo's name (from the hook payload's
 `cwd`), such as "my-app: Claude finished: ...", so overlapping sessions stay
@@ -74,7 +109,29 @@ and the menu bar app's Test/Preview buttons. `ava speak`, `a11y` and the MCP
 from the menu bar app, or system-wide with the `Toggle Ava Mute` Service (see
 `../AvaMenuBar/README.md`).
 
+## Shorter announcements
+
+Announcements play one at a time, so with several sessions open they queue, and
+a long one delays everything behind it. To keep each to a few seconds, turn on
+summaries and lower the cap:
+
+```bash
+ollama pull qwen2.5:3b
+```
+
+Then set these two keys in `~/Library/Application Support/ava/config.json`,
+keeping any others. Create the file if it does not exist. The menu bar app
+changes the same settings.
+
+```json
+{ "llmSummary": true, "stopMaxChars": 200 }
+```
+
 ## How `hook-stop.sh` decides what to say
+
+It speaks the reply Claude Code passes to the hook (`last_assistant_message`).
+Only when that field is missing does it read the transcript file, which can lag
+a message behind.
 
 - A message under `stopMaxChars` is spoken verbatim.
 - A longer one is summarized by the local Ollama daemon
