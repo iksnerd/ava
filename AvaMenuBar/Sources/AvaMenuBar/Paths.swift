@@ -13,12 +13,18 @@ enum VoicePaths {
     // being right on one machine. #filePath is
     // <repo>/AvaMenuBar/Sources/AvaMenuBar/Paths.swift, hence
     // four levels up.
-    private static let devRepoRoot: String = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()  // AvaMenuBar/
-        .deletingLastPathComponent()  // Sources/
-        .deletingLastPathComponent()  // AvaMenuBar/
-        .deletingLastPathComponent()  // repo root
-        .path
+    // Debug builds only: #filePath compiles the builder's home directory into
+    // the binary, which a released .dmg must not carry.
+    #if DEBUG
+        private static let devRepoRoot: String = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()  // AvaMenuBar/
+            .deletingLastPathComponent()  // Sources/
+            .deletingLastPathComponent()  // AvaMenuBar/
+            .deletingLastPathComponent()  // repo root
+            .path
+    #else
+        private static let devRepoRoot = "/var/empty"
+    #endif
 
     // Bundle.main.resourceURL when running from a real .app with a bundled
     // Resources/scripts (build-app.sh copies scripts/ + ava there)

@@ -23,11 +23,11 @@ func TestRaycastGeneratorUsesOnlyRealFlags(t *testing.T) {
 
 	// The generator's payload is the RAYCAST_SCRIPT define, whose launch line
 	// looks like:
-	//   exec $(abspath $(BINARY_PATH)) --some-flag
-	execLine := regexp.MustCompile(`(?m)^exec \$\(abspath \$\(BINARY_PATH\)\)([^\n]*)$`)
+	//   exec $(INSTALL_BIN_DIR)/$(BINARY_NAME) --some-flag
+	execLine := regexp.MustCompile(`(?m)^exec \$\(INSTALL_BIN_DIR\)/\$\(BINARY_NAME\)([^\n]*)$`)
 	matches := execLine.FindAllSubmatch(data, -1)
 	if len(matches) == 0 {
-		t.Fatal("found no `exec $(abspath $(BINARY_PATH))...` line in the Makefile — " +
+		t.Fatal("found no `exec $(INSTALL_BIN_DIR)/$(BINARY_NAME)...` line in the Makefile — " +
 			"if install-raycast was rewritten, update this pattern rather than deleting the test")
 	}
 

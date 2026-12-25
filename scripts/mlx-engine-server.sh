@@ -20,8 +20,9 @@ engine_healthy() {
 # it beside scripts/. The copy of scripts/ bundled inside Ava.app does not:
 # there ROOT_DIR is the app's Resources/, so the menu bar's Start button
 # looked for Resources/mlx-engine, failed, and waited two minutes for a server
-# that had never started. build-app.sh records the checkout it was built from
-# in Resources/engine-root; the installed bundle is the last resort.
+# that had never started. The app therefore runs the installed bundle. An
+# engine-root file beside scripts/ can name a checkout to use first;
+# build-app.sh does not write one.
 engine_root() {
     local recorded=""
     [ -f "$ROOT_DIR/engine-root" ] && recorded="$(cat "$ROOT_DIR/engine-root")"
@@ -51,7 +52,7 @@ START_LOCK_STALE_SEC=30
 require_engine_root() {
     engine_root && return 0
     echo "❌ No mlx-engine to $1: none beside these scripts ($ROOT_DIR)," >&2
-    echo "   in the checkout this app was built from, or installed by \`ava setup\`." >&2
+    echo "   or installed by \`ava setup\`." >&2
     echo "   Run \`ava setup\`, or \`make setup\` in a checkout." >&2
     return 1
 }

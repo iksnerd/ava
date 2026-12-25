@@ -43,7 +43,7 @@ help:
 	@echo "  make start-engine       - Start the mlx-engine Kokoro TTS server in the background"
 	@echo "  make stop-engine        - Stop the mlx-engine Kokoro TTS server"
 	@echo "  make status-engine      - Check if the mlx-engine Kokoro TTS server is running"
-	@echo "  make install-raycast    - Install as Raycast command script (includes model setup)"
+	@echo "  make install-raycast    - Install a Raycast script for the installed ava (includes model setup)"
 	@echo "  make install-bin        - Install binary to ~/.local/bin (includes model setup)"
 	@echo "  make uninstall          - Remove the installed binaries, Raycast script and engine bundle"
 	@echo "  make clean              - Remove bin/ directory"
@@ -211,11 +211,13 @@ define RAYCAST_SCRIPT
 # @raycast.author iksnerd
 
 cd "$${RAYCAST_CURRENT_DIRECTORY_PATH:-$(abspath .)}" || exit 1
-exec $(abspath $(BINARY_PATH))
+exec $(INSTALL_BIN_DIR)/$(BINARY_NAME)
 endef
 export RAYCAST_SCRIPT
 
-install-raycast: build setup-model
+# The script runs the installed binary, so it does not depend on this
+# checkout's build; `make install-bin` or a release puts ava there.
+install-raycast: setup-model
 	@echo "📦 Installing Raycast commands..."
 	@mkdir -p $(RAYCAST_DIR)
 

@@ -20,7 +20,7 @@ Download `Ava.dmg` from the [latest release](https://github.com/iksnerd/ava/rele
 
 ## Build and run from source
 
-Needs the Xcode Command Line Tools (`swift`).
+Needs the Xcode Command Line Tools (`swift`). `build-app.sh` also needs Go and `uv`, which fetches `dmgbuild` and Pillow for the disk image.
 
 ```bash
 swift run AvaMenuBar        # dev build; needs a repo checkout and `make build` for Dictate
@@ -39,19 +39,14 @@ The app has no launch-at-login setting. Add `/Applications/Ava.app` under System
 |---|---|
 | `Resources/scripts/` (without `.venv` and `__pycache__`) | the shell side: `speak.sh`, `stop-speaking.sh`, `mlx-engine-server.sh` |
 | `Resources/ava` | the Dictate binary and `ava setup` |
-| `Resources/engine-root` | the checkout the app was built from (`.app` only) |
 
 `Paths.swift` uses the bundled `Resources/` when it exists. Without it (`swift run`) it falls back to the checkout's `scripts/`, then `bin/ava`, then `~/.local/bin/ava`.
 
-`mlx-engine/` is not bundled; its virtualenv is too large. The bundled `mlx-engine-server.sh` looks for an engine in this order, and Start and speech auto-start use the first one found:
+`mlx-engine/` is not bundled; its virtualenv is too large. The app uses the engine installed by `ava setup` (`~/Library/Application Support/ava/engine`, or `$AVA_ENGINE_DIR`), also when built from a checkout. Start and speech auto-start run it. With no engine, Start reports it and speech falls back to macOS `say`. Dictate does not need the engine.
 
-1. `mlx-engine/` inside the bundle (not shipped today).
-2. The checkout recorded in `Resources/engine-root`.
-3. The engine installed by `ava setup` (`~/Library/Application Support/ava/engine`, or `$AVA_ENGINE_DIR`).
+### Disk image
 
-With no engine, Start reports it and speech falls back to macOS `say`. Dictate does not need the engine. If the checkout moves, rebuild the app so `engine-root` is correct.
-
-`engine-root` is removed from the `.dmg`, because a path from the build machine is wrong on another Mac and would leak a home directory.
+`build-dmg.sh` makes `.build/Ava.dmg` with [dmgbuild](https://dmgbuild.readthedocs.io/), so it needs no Finder scripting. `make-dmg-background.py` draws the window and `dmg-settings.py` places the icons; the two must agree on the icon positions. The volume is named `Ava <version>`.
 
 ### Signing
 
@@ -89,7 +84,7 @@ Paths.swift                  script and binary lookup; PATH hardening
 Protocol.swift               generated from internal/protocol/protocol.json; do not edit
 ```
 
-Other files: `Resources/AppIcon.icns`, `scripts/build-app.sh`, `scripts/check-config-contract.py`.
+Other files: `Resources/AppIcon.icns`, `scripts/build-app.sh`, `scripts/build-dmg.sh`, `scripts/dmg-settings.py`, `scripts/make-dmg-background.py`, `scripts/check-config-contract.py`.
 
 A GUI app launched by launchd inherits only `/usr/bin:/bin:/usr/sbin:/sbin`, so `sox` in Homebrew's directory is not on its PATH. `VoicePaths.hardenedEnvironment` prepends `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` for every process the app spawns.
 

@@ -159,7 +159,7 @@ func TestEngineStartsFromACheckout(t *testing.T) {
 }
 
 // The menu bar app runs a copy of scripts/ from its Resources/, with no
-// mlx-engine/ beside it; build-app.sh records the checkout in engine-root.
+// mlx-engine/ beside it; an engine-root file there names a checkout to use.
 func TestEngineStartsFromTheAppBundleViaEngineRoot(t *testing.T) {
 	r := newEngineRun(t)
 	checkout := engineLayout(t)

@@ -3,6 +3,14 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
+## [Unreleased]
+
+### Changed
+- **`Ava.dmg` opens to a designed window:** a background with an arrow from Ava to Applications, and a line saying how to open the unnotarized app. The volume name carries the version.
+- **The menu bar app uses the engine `ava setup` installs, also when built from a checkout.** It no longer records the checkout's path. After building from source, run `ava setup` to get the app speaking.
+- **`build-app.sh` no longer writes `bin/ava`** in the checkout, and the bundled `ava` is built with `-trimpath`.
+- **The Raycast script `make install-raycast` writes runs `~/.local/bin/ava`,** not the checkout's build, so run `make install-bin` or install a release first.
+
 ## [0.12.1] — 2026-11-24
 
 ### Added
