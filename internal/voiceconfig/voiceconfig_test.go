@@ -77,7 +77,7 @@ func TestLoadMalformedLiveConfigFallsBackToDefaults(t *testing.T) {
 }
 
 // A hand-edited config can hold the wrong type for a key. lib.sh's
-// config_get_int/config_get_bool degrade to the default rather than erroring;
+// config_get_bool degrades to the default rather than erroring;
 // so should this.
 func TestLoadIgnoresWrongTypedValues(t *testing.T) {
 	writeLiveConfig(t, map[string]any{"speed": "fast", "sayRate": map[string]any{}, "muted": "yes"})
@@ -143,6 +143,10 @@ func TestDefaultsMatchVoiceDefaultsJSON(t *testing.T) {
 		Voice           string  `json:"voice"`
 		SayRate         int     `json:"sayRate"`
 		EngineAutoStart bool    `json:"engineAutoStart"`
+		StopMaxChars    int     `json:"stopMaxChars"`
+		NotifyMaxChars  int     `json:"notifyMaxChars"`
+		LLMSummary      bool    `json:"llmSummary"`
+		SummaryModel    string  `json:"summaryModel"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatalf("parse scripts/voice-defaults.json: %v", err)
@@ -155,6 +159,10 @@ func TestDefaultsMatchVoiceDefaultsJSON(t *testing.T) {
 		Voice:           file.Voice,
 		SayRate:         file.SayRate,
 		EngineAutoStart: file.EngineAutoStart,
+		StopMaxChars:    file.StopMaxChars,
+		NotifyMaxChars:  file.NotifyMaxChars,
+		LLMSummary:      file.LLMSummary,
+		SummaryModel:    file.SummaryModel,
 	}
 	if Defaults() != want {
 		t.Errorf("Defaults() = %+v, but scripts/voice-defaults.json says %+v — update Defaults() to match", Defaults(), want)

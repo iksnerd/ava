@@ -26,20 +26,7 @@ if voice_is_muted; then
     exit 0
 fi
 
-# In the order the menu bar app looks for it: the binary an app bundle ships
-# beside its copy of scripts/, then the checkout's `make build`, then PATH. A
-# ~/.local/bin install goes last because it can go stale, with nothing to
-# prompt a rebuild. The bundle's slot applies only inside a bundle: a
-# checkout's root holds whatever a bare `go build` left there.
-bundled=""
-case "$ROOT_DIR" in */Contents/Resources) bundled="$ROOT_DIR/ava" ;; esac
-AVA=""
-for candidate in "$bundled" "$ROOT_DIR/bin/ava" "$(command -v ava)"; do
-    if [ -n "$candidate" ] && [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
-        AVA="$candidate"
-        break
-    fi
-done
+find_ava
 if [ -z "$AVA" ]; then
     echo "speak.sh: no ava binary to speak with. Run \`make build\` in this checkout," >&2
     echo "or install a release (see docs/getting-started.md)." >&2

@@ -56,7 +56,7 @@ jobs:
       - name: voxtral filter + device resolution
         run: make test-voxtral
 
-  # Swift and the Python hooks. Xcode is preinstalled on the macOS runner, so
+  # Swift. Xcode is preinstalled on the macOS runner, so
   # building the app needs no toolchain setup — only *running* it would need a
   # TCC grant, which a headless runner cannot give.
   macos:
@@ -77,15 +77,11 @@ jobs:
       - name: Config contract — Swift agrees with Go and bash
         run: make check-swift-config
 
-      - name: voice-hooks tests
-        working-directory: scripts/voice_hooks
-        run: uv run --frozen pytest -q
-
       # Deliberately not `make lint`: that runs ruff through `uv run` inside
       # mlx-engine/, which resolves a 146-package lock including torch and the
       # CUDA stack. uvx gets the same linting without the multi-gigabyte sync.
       - name: Lint Python
-        run: uvx ruff check mlx-engine/ voxtral/ scripts/voice_hooks/
+        run: uvx ruff check mlx-engine/ voxtral/
 
   # Publishes the CLI binaries for a tag, and only for a tag: `if` guards
   # against workflow_dispatch, which has no tag to release. It waits on both

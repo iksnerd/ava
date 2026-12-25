@@ -6,6 +6,6 @@ Ava is a local voice stack for macOS: the `ava` Go CLI (dictation, speech, trans
 
 ```bash
 make build   # binary to bin/ava
-make test    # Go, voice hooks, mlx-engine, voxtral
+make test    # Go, mlx-engine, voxtral
 make lint    # run before committing
 ```

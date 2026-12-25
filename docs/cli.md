@@ -304,6 +304,22 @@ export MLX_ENGINE_SCRIPT="$HOME/src/ava/scripts/mlx-engine-server.sh"
 When none of them exists it falls back to macOS `say` rather than starting
 Kokoro, and says so on stderr.
 
+## Claude Code hooks
+
+```bash
+ava hooks install         # register the Stop and Notification hooks in Claude Code's settings.json
+ava hooks status          # what is registered
+ava hooks status --check  # quiet; exits 1 unless both are registered
+ava hooks status --json   # {"installed":bool,"stop":command|null,"notification":command|null}
+ava hooks uninstall       # remove ava's entries, and only those
+```
+
+The settings file is `$CLAUDE_CONFIG_DIR/settings.json`, else
+`~/.claude/settings.json`. `ava hooks stop` and `ava hooks notify` are the
+commands Claude Code runs: each reads the hook's JSON payload on stdin, returns
+at once, writes nothing to stdout and always exits 0. See
+[`claude-code-voice-hooks.md`](claude-code-voice-hooks.md).
+
 ## MCP server
 
 ```bash

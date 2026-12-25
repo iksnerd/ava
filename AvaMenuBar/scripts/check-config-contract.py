@@ -79,12 +79,16 @@ func resolved(_ c: VoiceConfig, _ key: String) -> String? {{
     case "volume": return String(c.volume)
     case "sayRate": return String(c.sayRate)
     case "voice": return c.voice
+    case "stopMaxChars": return String(c.stopMaxChars)
+    case "notifyMaxChars": return String(c.notifyMaxChars)
+    case "llmSummary": return String(c.llmSummary)
+    case "summaryModel": return c.summaryModel
     default: return nil
     }}
 }}
 
 func same(_ key: String, _ a: String, _ b: String) -> Bool {{
-    if key == "speed" || key == "volume" || key == "sayRate" {{
+    if ["speed", "volume", "sayRate", "stopMaxChars", "notifyMaxChars"].contains(key) {{
         guard let x = Double(a), let y = Double(b) else {{ return false }}
         return abs(x - y) < 1e-9
     }}
@@ -117,9 +121,9 @@ for raw in fixtures["cases"] as! [[String: Any]] {{
             // `d is Bool` is true for every NSNumber JSONSerialization makes,
             // so key off the known kinds rather than the ObjC bridge.
             switch key {{
-            case "muted", "engineAutoStart":
+            case "muted", "engineAutoStart", "llmSummary":
                 want = String((defaults[key]! as! NSNumber).boolValue)
-            case "speed", "volume", "sayRate":
+            case "speed", "volume", "sayRate", "stopMaxChars", "notifyMaxChars":
                 want = String((defaults[key]! as! NSNumber).doubleValue)
             default:
                 want = defaults[key]! as! String

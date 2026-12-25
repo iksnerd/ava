@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared setup for ava's voice scripts (server control, speak, hooks).
+# Shared setup for ava's voice scripts (server control, speak, hook hand-offs).
 # Source this — never execute it directly.
 
 # Claude Code hooks run with a minimal PATH (no shell rc sourced), so make
@@ -10,7 +10,6 @@ export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/usr/bin:/b
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-SPEAK="$SCRIPT_DIR/speak.sh"
 
 # Settings tunable live from the Ava menu bar app (speed, volume,
 # voice, snippet lengths). An env var of the same shape always wins, so
@@ -43,20 +42,6 @@ print('')
 " "$VOICE_CONFIG_FILE" "$VOICE_DEFAULTS_FILE" "$1"
 }
 
-# config_get_int <jsonKey> <lastResortDefault> -> like config_get, but
-# guarantees an integer — falls back to lastResortDefault if the value is
-# missing/hand-edited into something non-numeric (e.g. a string or object),
-# or if voice-defaults.json itself is unreadable. Safe to use in a bash
-# `-gt`/`-lt` comparison without it erroring out.
-config_get_int() {
-    local v
-    v=$(config_get "$1")
-    case "$v" in
-        ''|*[!0-9-]*) echo "$2" ;;
-        *) echo "$v" ;;
-    esac
-}
-
 # config_get_bool <jsonKey> <lastResortDefault: true|false> -> "true"/"false".
 # Python prints a JSON bool as "True"/"False" (capitalized), so this normalizes
 # that instead of making every call site remember the gotcha.
@@ -71,10 +56,8 @@ config_get_bool() {
 }
 
 # voice_is_muted -> true if the menu bar app's global mute switch is on.
-# Single source of truth for "is voice output allowed" so hooks can skip
-# their expensive work early (transcript parsing, Ollama summarization) and
-# speak.sh can still gate every path that shells out to it directly
-# (Read Aloud, Test/Preview) even if a caller forgets to check first.
+# speak.sh gates every path that shells out to it directly (Read Aloud,
+# Test/Preview) even if a caller forgets to check first.
 voice_is_muted() {
     [ "$(config_get_bool muted false)" = "true" ]
 }
@@ -111,36 +94,22 @@ voice_engine_autostart_enabled() {
     [ "$(config_get_bool engineAutoStart true)" = "true" ]
 }
 
-VOICE_HOOKS_PROJECT="$SCRIPT_DIR/voice_hooks"
-
-# voice_hooks_run <script.py> [args...] -> runs a scripts/voice_hooks/ CLI
-# entrypoint (markdown stripping, sentence-aware truncation, Ollama
-# summarization — see scripts/voice_hooks/) via `uv run`, with stdin passed
-# through untouched. Returns the CLI's exit status; callers MUST handle a
-# non-zero return themselves (unsynced venv, uv missing from PATH, etc.) by
-# falling back to speaking the raw text rather than silently saying nothing.
-voice_hooks_run() {
-    local script="$1"; shift
-    uv run --project "$VOICE_HOOKS_PROJECT" "$VOICE_HOOKS_PROJECT/$script" "$@"
-}
-
-# Reads a Claude Code hook JSON payload from stdin once, exposing:
-#   HOOK_INPUT - raw JSON
-#   HOOK_CWD   - .cwd field
-#   HOOK_REPO  - repo/folder name resolved from HOOK_CWD (may be empty)
-read_hook_input() {
-    HOOK_INPUT=$(cat)
-    HOOK_CWD=$(echo "$HOOK_INPUT" | jq -r '.cwd // empty' 2>/dev/null)
-    HOOK_REPO=$("$SCRIPT_DIR/repo-name.sh" "$HOOK_CWD")
-}
-
-# Prefixes $1 with "<repo>: " when HOOK_REPO is set (from read_hook_input), then speaks it.
-speak_hook_message() {
-    local msg="$1"
-    if [ -n "$HOOK_REPO" ]; then
-        msg="$HOOK_REPO: $msg"
-    fi
-    "$SPEAK" "$msg"
+# find_ava -> sets AVA to the ava binary these scripts run, empty if there is
+# none. In the order the menu bar app looks for it: the binary an app bundle
+# ships beside its copy of scripts/, then the checkout's `make build`, then
+# PATH. A ~/.local/bin install goes last because it can go stale, with nothing
+# to prompt a rebuild. The bundle's slot applies only inside a bundle: a
+# checkout's root holds whatever a bare `go build` left there.
+find_ava() {
+    local bundled="" candidate
+    case "$ROOT_DIR" in */Contents/Resources) bundled="$ROOT_DIR/ava" ;; esac
+    AVA=""
+    for candidate in "$bundled" "$ROOT_DIR/bin/ava" "$(command -v ava)"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
+            AVA="$candidate"
+            return 0
+        fi
+    done
 }
 
 # server_pidfile_alive <pidfile> -> 0 if <pidfile> exists and names a live

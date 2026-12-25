@@ -10,9 +10,10 @@
 // resolution rules change; TestDefaultsMatchVoiceDefaultsJSON keeps the
 // default *values* in sync automatically.
 //
-// Resolution order, matching lib.sh exactly:
+// Resolution order, matching lib.sh:
 //
-//	TTS_SPEED / TTS_VOLUME / TTS_SAY_RATE  (env, these three keys only)
+//	TTS_SPEED / TTS_VOLUME / TTS_SAY_RATE /
+//	TTS_STOP_MAX_CHARS / TTS_NOTIFY_MAX_CHARS  (env, these five keys only)
 //	~/Library/Application Support/ava/config.json  (live, per key)
 //	Defaults()  (scripts/voice-defaults.json's values)
 //
@@ -51,6 +52,14 @@ type Settings struct {
 	// EngineAutoStart is false once the user has explicitly stopped the
 	// server, so an on-demand speak doesn't revive what they just killed.
 	EngineAutoStart bool
+	// StopMaxChars and NotifyMaxChars cap what the Claude Code hooks say; 0 or
+	// less means no limit.
+	StopMaxChars   int
+	NotifyMaxChars int
+	// LLMSummary has the Stop hook summarize an over-long reply with
+	// SummaryModel in Ollama instead of truncating it.
+	LLMSummary   bool
+	SummaryModel string
 }
 
 // Defaults mirrors scripts/voice-defaults.json, which
@@ -66,6 +75,10 @@ func Defaults() Settings {
 		Voice:           "af_heart",
 		SayRate:         220,
 		EngineAutoStart: true,
+		StopMaxChars:    600,
+		NotifyMaxChars:  500,
+		LLMSummary:      false,
+		SummaryModel:    "qwen2.5:3b",
 	}
 }
 
@@ -126,6 +139,18 @@ func applyLiveConfig(s *Settings, path string) {
 	if v, ok := live["engineAutoStart"].(bool); ok {
 		s.EngineAutoStart = v
 	}
+	if v, ok := live["stopMaxChars"].(float64); ok {
+		s.StopMaxChars = int(v)
+	}
+	if v, ok := live["notifyMaxChars"].(float64); ok {
+		s.NotifyMaxChars = int(v)
+	}
+	if v, ok := live["llmSummary"].(bool); ok {
+		s.LLMSummary = v
+	}
+	if v, ok := live["summaryModel"].(string); ok && v != "" {
+		s.SummaryModel = v
+	}
 }
 
 func applyEnvOverrides(s *Settings) {
@@ -137,6 +162,12 @@ func applyEnvOverrides(s *Settings) {
 	}
 	if v, ok := envFloat("TTS_SAY_RATE"); ok {
 		s.SayRate = int(v)
+	}
+	if v, err := strconv.Atoi(os.Getenv("TTS_STOP_MAX_CHARS")); err == nil {
+		s.StopMaxChars = v
+	}
+	if v, err := strconv.Atoi(os.Getenv("TTS_NOTIFY_MAX_CHARS")); err == nil {
+		s.NotifyMaxChars = v
 	}
 }
 

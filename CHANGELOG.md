@@ -3,6 +3,21 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
+## Unreleased
+
+### Added
+
+- `ava hooks install`, `uninstall` and `status` register the Claude Code hooks, with no clone of this repo.
+- `ava hooks stop` and `ava hooks notify`: the hooks are now part of the binary. They need neither `jq` nor `uv`.
+
+### Changed
+
+- `scripts/hook-stop.sh` and `scripts/hook-notify.sh` only hand off to `ava hooks`, and say nothing with an `ava` too old to have it. In a checkout, rebuild (`make build` or `make install-bin`) after pulling.
+
+### Removed
+
+- The Python text processing in `scripts/voice_hooks/`, and `make setup-voice-hooks`.
+
 ## [0.13.1] — 2026-12-25
 
 ### Changed

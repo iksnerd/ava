@@ -59,11 +59,10 @@ fi
 if [ -n "$py_files$sh_files" ]; then
     if command -v uvx >/dev/null 2>&1; then
         if [ -n "$py_files" ]; then
-            step "ruff check"  bash -c "cd '$SNAP' && uvx ruff check mlx-engine/ voxtral/ scripts/voice_hooks/"
-            step "ruff format" bash -c "cd '$SNAP' && uvx ruff format --check mlx-engine/ voxtral/ scripts/voice_hooks/"
+            step "ruff check"  bash -c "cd '$SNAP' && uvx ruff check mlx-engine/ voxtral/"
+            step "ruff format" bash -c "cd '$SNAP' && uvx ruff format --check mlx-engine/ voxtral/"
         fi
         step "mlx-engine tests" bash -c "cd '$SNAP' && make -s test-mlx-engine"
-        step "voice hooks tests" bash -c "cd '$SNAP/scripts/voice_hooks' && uvx --with pysbd --with httpx pytest -q -p no:cacheprovider"
     else
         echo "  – ruff and Python tests skipped (uvx not installed)"
     fi

@@ -64,8 +64,8 @@ struct ClaudeUpdatesSection: View {
         .accessibilityValue(isExpanded ? "expanded" : "collapsed")
     }
 
-    // Stored as <= 0 in config to mean "no limit" (read by hook-stop.sh /
-    // hook-notify.sh as unlimited). The slider shows/edits `defaultValue`
+    // Stored as <= 0 in config to mean "no limit" (read by `ava hooks` as
+    // unlimited). The slider shows/edits `defaultValue`
     // while unlimited so it lands somewhere sane if the toggle is turned back off.
     private func limitRow(
         title: String, keyPath: WritableKeyPath<VoiceConfig, Int>, defaultValue: Int

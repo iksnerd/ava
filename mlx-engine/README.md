@@ -89,5 +89,5 @@ uv run ruff check .    # lint
 uv run ruff format .   # format, in place
 ```
 
-Or from the repo root: `make lint` / `make fmt` (covers this, `voxtral/` and
-`scripts/voice_hooks/` together with the Go side).
+Or from the repo root: `make lint` / `make fmt` (covers this, and
+`voxtral/` together with the Go side).

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -21,8 +22,8 @@ import (
 // newSpeakCmd speaks text through the same path the Claude Code hooks and
 // the menu bar app use: Kokoro on the local mlx-engine, falling back to
 // macOS `say`, under the global mute and the shared playback lock.
-// scripts/speak.sh hands off to it with --async, so the hooks and the menu
-// bar app speak through this too.
+// scripts/speak.sh hands off to it with --async, so the menu bar app speaks
+// through this too.
 func newSpeakCmd() *cobra.Command {
 	var (
 		voice     string
@@ -274,15 +275,31 @@ func detachedSpeakArgs(text, voice string, speed float64, serverURL string) []st
 // the CLI means a second process. (The MCP server is long-lived, so it keeps
 // speaker.Options.Async.) A variable so tests can see what would be launched
 // without launching it.
-var spawnDetached = func(args []string) error {
+var spawnDetached = func(args []string) error { return startDetached(args, nil) }
+
+// startDetached is spawnDetached with stdin written to the child, when there
+// is any, for text too large to be an argument.
+func startDetached(args []string, stdin []byte) error {
 	self, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("find own binary for --async: %w", err)
+		return fmt.Errorf("find own binary to run in the background: %w", err)
 	}
 	cmd := exec.Command(self, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	var pipe io.WriteCloser
+	if stdin != nil {
+		if pipe, err = cmd.StdinPipe(); err != nil {
+			return fmt.Errorf("start background speaker: %w", err)
+		}
+	}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start background speaker: %w", err)
+	}
+	if pipe != nil {
+		_, writeErr := pipe.Write(stdin)
+		if err := errors.Join(writeErr, pipe.Close()); err != nil {
+			return fmt.Errorf("send the text to the background speaker: %w", err)
+		}
 	}
 	return cmd.Process.Release()
 }

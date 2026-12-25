@@ -143,6 +143,7 @@ func newRootCmd() *cobra.Command {
 		newSetupModelCmd(),
 		newMcpCmd(),
 		newSpeakCmd(),
+		newHooksCmd(),
 		newStopCmd(),
 		newVoicesCmd(),
 		newTranscribeCmd(),

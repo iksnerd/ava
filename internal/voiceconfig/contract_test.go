@@ -16,7 +16,7 @@ import (
 
 // This file is the drift guard for a fact that isn't visible from any one
 // language: three separate readers resolve the same config file, and they
-// have to agree. scripts/lib.sh reads it in bash for the voice hooks, this
+// have to agree. scripts/lib.sh reads it in bash for speak.sh and the engine script, this
 // package reads it in Go for the CLI and the MCP server, and
 // AvaMenuBar/VoiceSettings.swift reads it in Swift for the UI.
 //
@@ -47,7 +47,7 @@ type contractCase struct {
 // keyKind decides how a resolved value is compared, and which of bash's
 // accessors is the right one to call. Each kind must name the accessor the
 // real call sites use: raw config_get returns whatever is in the file, while
-// config_get_bool/_int coerce. Testing an accessor no caller uses
+// config_get_bool coerces. Testing an accessor no caller uses
 // proves nothing.
 var keyKind = map[string]string{
 	"muted":           "bool",
@@ -56,6 +56,10 @@ var keyKind = map[string]string{
 	"volume":          "float",
 	"sayRate":         "int",
 	"voice":           "string",
+	"stopMaxChars":    "int",
+	"notifyMaxChars":  "int",
+	"llmSummary":      "bool",
+	"summaryModel":    "string",
 }
 
 func loadContractCases(t *testing.T) []contractCase {
@@ -139,12 +143,20 @@ func goResolved(t *testing.T, configPath, key string) string {
 		return strconv.Itoa(s.SayRate)
 	case "voice":
 		return s.Voice
+	case "stopMaxChars":
+		return strconv.Itoa(s.StopMaxChars)
+	case "notifyMaxChars":
+		return strconv.Itoa(s.NotifyMaxChars)
+	case "llmSummary":
+		return strconv.FormatBool(s.LLMSummary)
+	case "summaryModel":
+		return s.SummaryModel
 	}
 	t.Fatalf("no Go accessor for key %q", key)
 	return ""
 }
 
-// bashKeys are the keys scripts/lib.sh reads: the mute every hook checks
+// bashKeys are the keys scripts/lib.sh reads: the mute speak.sh checks
 // and the engine auto-start mlx-engine-server.sh honours.
 var bashKeys = map[string]bool{"muted": true, "engineAutoStart": true}
 
@@ -157,8 +169,6 @@ func bashResolved(t *testing.T, configPath, key, lastResort string) string {
 	switch keyKind[key] {
 	case "bool":
 		call = fmt.Sprintf("config_get_bool %s %s", key, lastResort)
-	case "int":
-		call = fmt.Sprintf("config_get_int %s %s", key, lastResort)
 	default:
 		call = fmt.Sprintf("config_get %s", key)
 	}

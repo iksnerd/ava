@@ -158,6 +158,36 @@
         "sayRate": "default",
         "voice": "default"
       }
+    },
+    {
+      "name": "the hook settings are read from the live config",
+      "live": {
+        "stopMaxChars": 200,
+        "notifyMaxChars": -1,
+        "llmSummary": true,
+        "summaryModel": "llama3:8b"
+      },
+      "expect": {
+        "stopMaxChars": "200",
+        "notifyMaxChars": "-1",
+        "llmSummary": "true",
+        "summaryModel": "llama3:8b"
+      }
+    },
+    {
+      "name": "a wrong-typed hook setting falls back",
+      "live": {
+        "stopMaxChars": "200",
+        "notifyMaxChars": null,
+        "llmSummary": "true",
+        "summaryModel": 3
+      },
+      "expect": {
+        "stopMaxChars": "default",
+        "notifyMaxChars": "default",
+        "llmSummary": "default",
+        "summaryModel": "default"
+      }
     }
   ]
 }

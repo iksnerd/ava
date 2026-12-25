@@ -14,7 +14,7 @@ and what "done" means.
 brew install sox whisper-cpp go
 make setup          # system deps, the Kokoro environment, the whisper model
 make install-hooks  # pre-commit checks; see below for why this matters here
-make test           # Go, mlx-engine, voxtral, and the voice hooks
+make test           # Go, mlx-engine and voxtral
 ```
 
 `make test` needs no Apple Silicon and no MLX. Speech, call monitoring and the
@@ -77,12 +77,12 @@ any reader.** A wrong-typed value must never silently unmute the app.
 **Speech is a cross-process protocol, not a function call.** A global mute, an
 activity marker in `/tmp/ava-tts-active`, and an exclusive `flock(2)` on
 `/tmp/ava-tts-playback.lock` are shared by every `ava` process that speaks
-(the CLI, the MCP server, and `scripts/speak.sh` for the hooks and the menu
+(the CLI, the MCP server, and `scripts/speak.sh` for the menu
 bar app) and by `scripts/stop-speaking.sh`. Two of them speaking at once is the
 failure this prevents. `internal/speaker`'s package comment documents the
 contract.
 
-**The hooks speak through `ava speak --async`.** `scripts/speak.sh` is only a
+**The menu bar app speaks through `ava speak --async`.** `scripts/speak.sh` is only a
 mute check plus a hand-off to it. Keep it that way: a second player drifts from the first.
 
 **No hardcoded home directories.** `make lint` fails on `/Users/<name>` or

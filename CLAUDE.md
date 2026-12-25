@@ -4,7 +4,7 @@ Several components in this repo: the `ava` Go CLI (dictation, see
 below, and `ava monitor`, the realtime call-transcript monitor in
 `internal/monitor`, see `docs/monitor.md`), `mlx-engine/` (Python Kokoro TTS server used by `ava`),
 `voxtral/` (Python/MLX primitives used by `ava monitor`), `scripts/`
-(Claude Code voice hooks), and `AvaMenuBar/` (Swift menu bar app).
+(setup and speech scripts), and `AvaMenuBar/` (Swift menu bar app).
 See each one's own README (`voxtral/` has none: see `docs/monitor.md`) for build/run instructions specific to it —
 this file covers the Go side. The same voice stack is also served to MCP
 clients by `ava mcp` (see `docs/mcp.md`).
@@ -28,21 +28,20 @@ start`/`stop`/`status`, or the equivalent `make start-engine`/`stop-engine`/
 
 ```bash
 make build              # Build ava binary to bin/ava
-make test                # Run all tests (go test -v ./... + scripts/voice_hooks pytest + test-mlx-engine + test-voxtral)
+make test                # Run all tests (go test -v ./... + test-mlx-engine + test-voxtral)
 make vet                  # go vet ./...
-make fmt                  # gofmt + ruff format (mlx-engine/, voxtral/, scripts/voice_hooks/), in place
+make fmt                  # gofmt + ruff format (mlx-engine/, voxtral/), in place
 make fmt-check            # Same, but check-only — no writes (CI-safe)
-make lint                  # vet + fmt-check + check-paths/names/protocol/enginedist/docs + ruff check (mlx-engine/, voxtral/, scripts/voice_hooks/)
+make lint                  # vet + fmt-check + check-paths/names/protocol/enginedist/docs + ruff check (mlx-engine/, voxtral/)
 make clean                # Remove bin/
 make start-engine          # Start mlx-engine (Kokoro TTS server)
-make setup-voice-hooks     # Create the venv for scripts/voice_hooks/ (needed before hook-stop.sh/hook-notify.sh can summarize/truncate)
 ```
 
 To smoke-test mlx-engine for real (not the stubbed `make test-mlx-engine`), run it from a short path such as the repo's own `mlx-engine/` on a spare `--port`: espeak-ng truncates its data path at 160 bytes, so a venv under a long temp or scratch directory dies with a missing `phontab` that looks like a dependency bug (see `checkPathBudget` in `cmd/ava/setup.go`).
 
 To smoke-test speech for real without hearing it or touching your settings, point both config readers at a temp file and zero the volume: `VOICE_CONFIG_FILE=$f VOICECONFIG_PATH=$f TTS_VOLUME=0 bash scripts/speak.sh "..."` with `$f` holding `{"muted": false}`. A machine left muted otherwise turns every speak into a silent no-op that looks like a hand-off bug.
 
-Run `make lint` before committing. The Python components (`mlx-engine/`, `voxtral/`, `scripts/voice_hooks/`) are linted/formatted with `ruff` (a `uv` dev dependency in each's `pyproject.toml`); `E501` is intentionally off there since `ruff format` governs code line length and the rest is unwrappable help/print strings.
+Run `make lint` before committing. The Python components (`mlx-engine/`, `voxtral/`) are linted/formatted with `ruff` (a `uv` dev dependency in each's `pyproject.toml`); `E501` is intentionally off there since `ruff format` governs code line length and the rest is unwrappable help/print strings.
 
 ## Project Structure
 
@@ -51,14 +50,15 @@ Run `make lint` before committing. The Python components (`mlx-engine/`, `voxtra
 - `internal/recording/` - Audio recording via sox, including peak normalization (`norm -3`) as part of the same sox invocation — capture already happens at `internal/audio`'s target rate/channels, so there's no separate resample/normalize pass
 - `internal/audio/` - shared sox target format constants (`SampleRateHz`, `Channels`) that recording and the transcription engines must agree on
 - `internal/clipboard/` - macOS clipboard + paste via AppleScript
-- `internal/voiceconfig/` - the live Ava settings (mute, speed, volume, voice, `say` rate, engine auto-start). A hand-written Go port of `scripts/lib.sh`'s `config_get`/`config_get_bool`, because an installed binary can't reach the repo's `scripts/`. Default *values* are pinned to `scripts/voice-defaults.json` by a test, and the voice list to `VoiceSettings.swift` by another — `go:embed` can't reach a parent directory and a second copy of either file would defeat its single-source-of-truth job. **Three readers resolve this one config file** (bash, for the hooks' mute and engine auto-start only; Go; Swift) and what diverges is the resolution *logic*, not the values: `contract_test.go` runs bash and Go against the shared cases in `testdata/voice-config-cases.json` and fails if they disagree; `make check-swift-config` is the Swift arm, kept out of `make test` because it needs swiftc. Add a case there before changing any reader
-- `internal/speaker/` - synthesis + playback in Go, and the only speak implementation: `scripts/speak.sh` (hooks, menu bar) is a mute check plus a hand-off to `ava speak --async`. It had its own player once, and a stop fix made to one missed the other. Checks the global mute first, keeps an activity marker in `/tmp/ava-tts-active` (what the menu bar's indicator polls and `internal/ttscontrol` cancels), holds a `flock(2)` on `/tmp/ava-tts-playback.lock` so concurrent speaks queue, and falls back to `say` when the server is down. Only the player gets a PID sidecar: synthesis is an in-process HTTP call, so naming our own PID would have a stop kill the whole process
+- `internal/voiceconfig/` - the live Ava settings (mute, speed, volume, voice, `say` rate, engine auto-start). A hand-written Go port of `scripts/lib.sh`'s `config_get`/`config_get_bool`, because an installed binary can't reach the repo's `scripts/`. Default *values* are pinned to `scripts/voice-defaults.json` by a test, and the voice list to `VoiceSettings.swift` by another — `go:embed` can't reach a parent directory and a second copy of either file would defeat its single-source-of-truth job. **Three readers resolve this one config file** (bash, for `speak.sh`'s mute and engine auto-start only; Go; Swift) and what diverges is the resolution *logic*, not the values: `contract_test.go` runs bash and Go against the shared cases in `testdata/voice-config-cases.json` and fails if they disagree; `make check-swift-config` is the Swift arm, kept out of `make test` because it needs swiftc. Add a case there before changing any reader
+- `internal/speaker/` - synthesis + playback in Go, and the only speak implementation: `scripts/speak.sh` (menu bar) is a mute check plus a hand-off to `ava speak --async`. It had its own player once, and a stop fix made to one missed the other. Checks the global mute first, keeps an activity marker in `/tmp/ava-tts-active` (what the menu bar's indicator polls and `internal/ttscontrol` cancels), holds a `flock(2)` on `/tmp/ava-tts-playback.lock` so concurrent speaks queue, and falls back to `say` when the server is down. Only the player gets a PID sidecar: synthesis is an in-process HTTP call, so naming our own PID would have a stop kill the whole process
 - `internal/ttsproto/` and `internal/protocol/` - the marker-file protocol every speak and stop path shares (activity dir, playback lock, port). `protocol` is generated from `protocol.json` into Go, bash (`scripts/protocol.sh`) and Swift; `ttsproto` re-exports it under the names the Go packages use. `make check-protocol` fails on a stale copy
 - `internal/ttscontrol/` - cancels speech in flight before the mic opens; a Go port of `scripts/stop-speaking.sh`'s marker-file protocol, since an installed binary can't reach the script
 - `internal/enginedist/` - the mlx-engine bundle embedded in the binary, so `ava setup` can install Kokoro TTS without a checkout. `make check-enginedist` fails when the embedded copy is stale
 - `internal/selfupdate/` - `ava update`: finds the latest GitHub release, checks the archive against that release's `checksums.txt`, then renames the new binary over the old one so a failure at any step leaves the old `ava` running
 - `internal/archtest/` - tests that fail on a forbidden import (e.g. `pkg/` pulling in cobra or the MCP SDK, or anything but `cmd/` importing `cmd/`); add a rule here when a new boundary matters
 - `internal/protocol/gen/` and `internal/enginedist/gen/` - the generators behind `make generate-protocol` and `make generate-enginedist`; never hand-edit what they write
+- `internal/hooks/` - `ava hooks` (wired in by `cmd/ava/hooks.go`): what the Claude Code Stop and Notification hooks say, and the order-preserving edit of the user's `settings.json` that registers them (see `docs/claude-code-voice-hooks.md`)
 - `internal/buildinfo/` - which build is running, for `--version` and the MCP handshake
 - `internal/procutil/` - small subprocess helpers shared by the CLIs and engine clients
 - `internal/testutil/` - helpers shared by the test suites (a regular package so any `_test.go` can import it)
@@ -70,7 +70,7 @@ Run `make lint` before committing. The Python components (`mlx-engine/`, `voxtra
 - `pkg/stt/realtime/` - a *different*, independent client from `pkg/mlx`: wraps `voxtral/realtime.py` directly via `os/exec`, used only by `internal/monitor`. Streaming Voxtral, where `mlx-engine` serves only Kokoro TTS.
 - `mlx-engine/` - local Kokoro TTS server for `ava` (Python, `uv`-managed — see `mlx-engine/README.md`)
 - `voxtral/` - Python/MLX primitives for `ava monitor` (uv project): Voxtral STT (Mini 4B Realtime), a Whisper fallback engine (multilingual, for languages Voxtral doesn't cover), and Sortformer speaker diarization; see `make setup-voxtral` and `docs/monitor.md`
-- `scripts/` - dependency/model setup, plus the Claude Code voice hooks (see `docs/claude-code-voice-hooks.md`); `scripts/voice_hooks/` is its own `uv` project (flat scripts, no nested package, matching `voxtral/`'s pattern) holding the hooks' text processing (markdown stripping, sentence-aware truncation, Ollama summarization) — `hook-stop.sh`/`hook-notify.sh` stay thin bash entry points that shell out to it once per firing
+- `scripts/` - dependency/model setup, `speak.sh`, and `hook-stop.sh`/`hook-notify.sh`, which only hand off to `ava hooks` for settings that still point at a checkout
 - `AvaMenuBar/` - menu bar app for tuning voice settings (Swift, see its own README)
 
 ## Conventions

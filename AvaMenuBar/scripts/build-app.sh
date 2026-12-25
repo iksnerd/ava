@@ -43,8 +43,7 @@ cp "$DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 # checkout (Paths.swift resolves both relative to this Resources/ dir at
 # runtime, falling back to the dev-checkout path only when unbundled).
 # .venv/__pycache__ and the tool caches are excluded: per-machine and
-# uv-managed — voice_hooks/ syncs its own fresh on first use, same as `make
-# setup-voice-hooks` today. mlx-engine/ is deliberately NOT bundled: its venv
+# uv-managed. mlx-engine/ is deliberately NOT bundled: its venv
 # alone is ~1.2GB. The app runs the engine `ava setup` installed (the app's Set
 # up button runs that), and `ava speak` falls back to macOS `say` without it.
 rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '*.pyc' \

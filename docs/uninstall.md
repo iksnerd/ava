@@ -6,6 +6,9 @@ What each install path leaves on disk, and how to remove it.
 
 ## The quick part
 
+If you added the Claude Code hooks, run `ava hooks uninstall` first (see
+[Claude Code](#claude-code)).
+
 ```bash
 make uninstall
 ```
@@ -64,10 +67,17 @@ gone.
 
 ### Claude Code
 
-If you added the voice hooks, remove the `Notification` and `Stop` entries
-pointing at `scripts/hook-notify.sh` and `scripts/hook-stop.sh` from
-`~/.claude/settings.json`. `make setup-voice-hooks` only builds their Python
-environment inside the checkout, so it wrote nothing there itself.
+If you added the voice hooks, remove them **before** deleting `ava`, or Claude
+Code keeps running a command that is gone:
+
+```bash
+ava hooks uninstall
+```
+
+With `ava` already deleted, remove the `Notification` and `Stop` entries that
+end in `hooks notify` and `hooks stop` (or name `hook-notify.sh` and
+`hook-stop.sh`) from `~/.claude/settings.json`. `ava hooks install` also left
+`~/.claude/settings.json.ava-backup`, which you can delete.
 
 If you registered the MCP server:
 
@@ -99,4 +109,4 @@ All general-purpose, so remove them only if nothing else needs them:
 ### The checkout
 
 Deleting the repo removes everything else: `bin/`, and the virtualenvs under
-`mlx-engine/`, `voxtral/` and `scripts/voice_hooks/`.
+`mlx-engine/` and `voxtral/`.

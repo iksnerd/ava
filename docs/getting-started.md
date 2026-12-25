@@ -93,8 +93,8 @@ switch to the app you want to type into first, then run `ava`.
 
 ## Next
 
-- **Hear when Claude Code finishes or needs you:** clone the repo and register two hooks. See
-  [the hooks setup](claude-code-voice-hooks.md#setup).
+- **Hear when Claude Code finishes or needs you:** `~/.local/bin/ava hooks install`, then restart
+  Claude Code. See [the hooks setup](claude-code-voice-hooks.md#setup).
 - **Claude Code uses Ava's voice and transcription:**
   `claude mcp add -s user ava -- "$HOME/.local/bin/ava" mcp`, then restart Claude Code. See
   [mcp.md](mcp.md).

@@ -21,8 +21,8 @@ struct VoiceConfig: Codable, Equatable {
     // other external edit (reloadIfChangedOnDisk).
     var engineAutoStart: Bool = true
     // Read so the UI can name the model it will actually use and check that
-    // Ollama has it (OllamaStatus). Only scripts/hook-stop.sh consumes the
-    // value itself, via lib.sh's generic config_get.
+    // Ollama has it (OllamaStatus). Only `ava hooks stop` consumes the
+    // value itself.
     var summaryModel: String = "qwen2.5:3b"
 }
 

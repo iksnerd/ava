@@ -46,17 +46,14 @@ Every command and flag: [`docs/cli.md`](docs/cli.md).
 
 ## Claude Code hooks
 
-Two hooks speak when Claude Code finishes a turn or needs a decision. They run from a clone of this
-repo, on top of an installed `ava` that has had `ava setup`:
+Two hooks speak when Claude Code finishes a turn or needs a decision. With `ava` installed and
+`ava setup` run:
 
 ```bash
-brew install jq uv
-git clone https://github.com/iksnerd/ava.git && cd ava
-make setup-voice-hooks
+ava hooks install     # then restart Claude Code; `ava hooks uninstall` removes them
 ```
 
-Then add `scripts/hook-stop.sh` and `scripts/hook-notify.sh` to `~/.claude/settings.json`. The
-[hooks guide](docs/claude-code-voice-hooks.md#setup) has the JSON to paste and a check.
+The [hooks guide](docs/claude-code-voice-hooks.md) has what it writes and the settings.
 
 ## When not to use it
 

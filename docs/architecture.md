@@ -41,7 +41,7 @@ flowchart TB
     mcpc ==> engsel
     mcpc ==> a11y
     a11y ==> speaker
-    hooks ==> speaksh
+    hooks ==> cli
     app ==> speaksh
 
     speaker ==> mlx
@@ -85,18 +85,19 @@ flowchart TB
 | `pkg/stt/`, `pkg/stt/whisper/`, `pkg/stt/captions/` | The transcription client shape, the whisper-cli wrapper, and SRT/WebVTT/JSON rendering. |
 | `pkg/mlx/` | The HTTP client for the Kokoro server. |
 | `mlx-engine/` | The Kokoro server (Python, `uv`). |
-| `scripts/` | The hooks (`hook-stop.sh`, `hook-notify.sh`), `speak.sh`, `lib.sh` (the bash config reader), setup and the checks. |
+| `internal/hooks/` | What the Claude Code hooks say, and their registration in `settings.json` (`ava hooks`). |
+| `scripts/` | `speak.sh`, `lib.sh` (the bash config reader), hand-offs to `ava hooks` (`hook-stop.sh`, `hook-notify.sh`), setup and the checks.|
 | `AvaMenuBar/` | The menu bar app (Swift). |
 
 ## Invariants
 
 ### Hooks speak through the Go binary
 
-`scripts/speak.sh` does a mute check and hands off to `ava speak --async`; it synthesizes and plays nothing itself. With one implementation there is no second player whose stop handling can drift from the first. The cost is that the hooks need `ava` built (`make build`) or installed, and `speak.sh` says so when it is missing.
+`ava hooks stop` and `notify` speak through `internal/speaker`. `scripts/speak.sh` does a mute check and hands off to `ava speak --async`; it synthesizes and plays nothing itself. With one implementation there is no second player whose stop handling can drift from the first. The cost is that the menu bar app needs `ava` built (`make build`) or installed, and `speak.sh` says so when it is missing.
 
 ### One config file, three readers
 
-`~/Library/Application Support/ava/config.json` is parsed independently by Go (`internal/voiceconfig`), bash (`scripts/lib.sh`, for the hooks' mute and the engine auto-start only) and Swift (`VoiceSettings.swift`). Each runs where the others cannot, so the readers must agree on every input, malformed ones included. `internal/voiceconfig/contract_test.go` runs the Go and bash readers against the shared cases in `testdata/voice-config-cases.json`; `make check-swift-config` runs the Swift reader against the same cases. Add a case there before changing any reader.
+`~/Library/Application Support/ava/config.json` is parsed independently by Go (`internal/voiceconfig`), bash (`scripts/lib.sh`, for `speak.sh`'s mute and the engine auto-start only) and Swift (`VoiceSettings.swift`). Each runs where the others cannot, so the readers must agree on every input, malformed ones included. `internal/voiceconfig/contract_test.go` runs the Go and bash readers against the shared cases in `testdata/voice-config-cases.json`; `make check-swift-config` runs the Swift reader against the same cases. Add a case there before changing any reader.
 
 ### Speech is a cross-process protocol
 
@@ -147,7 +148,7 @@ Every variable the code reads. Most are test hooks that point a reader at a thro
 | Variable | Read by | Does |
 |---|---|---|
 | `TTS_SPEED`, `TTS_VOLUME`, `TTS_SAY_RATE` | `internal/voiceconfig` (so `speak.sh` too, through `ava speak`) | Override the configured speed, volume and `say` rate for one run. See [the hooks doc](claude-code-voice-hooks.md#settings) |
-| `TTS_NOTIFY_MAX_CHARS`, `TTS_STOP_MAX_CHARS` | `scripts/hook-notify.sh`, `scripts/hook-stop.sh` | Override the spoken-length caps |
+| `TTS_NOTIFY_MAX_CHARS`, `TTS_STOP_MAX_CHARS` | `internal/voiceconfig`, for `ava hooks` | Override the spoken-length caps |
 | `MLX_ENGINE_SCRIPT` | `internal/enginedist` (`ScriptEnv`) | Control script that `speak`'s implicit auto-start runs. See [the CLI reference](cli.md#engine-server) |
 | `AVA_ENGINE_DIR` | `internal/enginedist` | Where `ava setup` installs the engine bundle, and where auto-start looks for it |
 | `AVA_DOWNLOAD_BASE` | `cmd/ava/update.go` | Base URL `ava update` fetches `checksums.txt` and the archives from, instead of the GitHub release; `--source` wins over it |

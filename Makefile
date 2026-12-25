@@ -1,9 +1,9 @@
-.PHONY: build test test-mlx-engine test-voxtral install-hooks uninstall-hooks vet fmt fmt-check lint check-paths check-names check-docs check-protocol generate-protocol check-enginedist generate-enginedist check-swift-config release-snapshot release-notes release-dmg install-raycast install-bin uninstall setup-deps setup-model setup setup-voxtral setup-voice-hooks setup-blackhole start-engine stop-engine status-engine clean help
+.PHONY: build test test-mlx-engine test-voxtral install-hooks uninstall-hooks vet fmt fmt-check lint check-paths check-names check-docs check-protocol generate-protocol check-enginedist generate-enginedist check-swift-config release-snapshot release-notes release-dmg install-raycast install-bin uninstall setup-deps setup-model setup setup-voxtral setup-blackhole start-engine stop-engine status-engine clean help
 
 BINARY_NAME=ava
 BUILD_DIR=bin
 RAYCAST_DIR=$(HOME)/raycast-scripts
-PY_PROJECTS := mlx-engine voxtral scripts/voice_hooks
+PY_PROJECTS := mlx-engine voxtral
 INSTALL_BIN_DIR=$(HOME)/.local/bin
 # git describe so a build can name the exact commit it came from; a tarball
 # with no .git falls back to the tag-less form, and `go install` gets its
@@ -32,10 +32,9 @@ help:
 	@echo "  make setup-deps         - Install system dependencies (sox, whisper-cli, uv)"
 	@echo "  make setup-model        - Download Whisper model to ~/.local/share/whisper-cpp/"
 	@echo "  make setup-voxtral      - Python venv for ava monitor's realtime streaming (Voxtral)"
-	@echo "  make setup-voice-hooks  - Create Python venv for the voice-hook text/summarization CLIs"
 	@echo "  make setup-blackhole    - Install BlackHole loopback driver to capture system/call audio"
 	@echo "  make build              - Build the binary to bin/"
-	@echo "  make test               - Run all tests (Go, voice-hooks, mlx-engine, voxtral)"
+	@echo "  make test               - Run all tests (Go, mlx-engine, voxtral)"
 	@echo "  make vet                - go vet the Go code"
 	@echo "  make fmt                - Format Go (gofmt) and Python (ruff format), in place"
 	@echo "  make fmt-check          - Check formatting without modifying files (CI-safe)"
@@ -67,7 +66,6 @@ build:
 test:
 	@echo "🧪 Running tests..."
 	@go test -v ./...
-	@cd scripts/voice_hooks && uv run pytest
 	@$(MAKE) --no-print-directory test-mlx-engine
 	@$(MAKE) --no-print-directory test-voxtral
 	@echo "✅ Tests passed"
@@ -97,14 +95,14 @@ vet:
 fmt:
 	@echo "🎨 Formatting Go code..."
 	@gofmt -w .
-	@echo "🎨 Formatting Python code (mlx-engine, voxtral, scripts/voice_hooks)..."
+	@echo "🎨 Formatting Python code (mlx-engine, voxtral)..."
 	@for d in $(PY_PROJECTS); do (cd $$d && uv run ruff format .) || exit 1; done
 	@echo "✅ Formatted"
 
 fmt-check:
 	@echo "🎨 Checking Go formatting..."
 	@test -z "$$(gofmt -l .)" || (echo "❌ Not gofmt'd:" && gofmt -l . && exit 1)
-	@echo "🎨 Checking Python formatting (mlx-engine, voxtral, scripts/voice_hooks)..."
+	@echo "🎨 Checking Python formatting (mlx-engine, voxtral)..."
 	@for d in $(PY_PROJECTS); do (cd $$d && uv run ruff format --check .) || exit 1; done
 	@echo "✅ Formatting clean"
 
@@ -175,7 +173,7 @@ uninstall-hooks:
 	@echo "✅ hooks disabled"
 
 lint: vet fmt-check check-paths check-names check-protocol check-enginedist check-docs
-	@echo "🔍 Linting Python code (mlx-engine, voxtral, scripts/voice_hooks)..."
+	@echo "🔍 Linting Python code (mlx-engine, voxtral)..."
 	@for d in $(PY_PROJECTS); do (cd $$d && uv run ruff check .) || exit 1; done
 	@echo "✅ Lint passed"
 
@@ -191,9 +189,6 @@ setup: setup-deps setup-model
 
 setup-voxtral:
 	@bash scripts/setup-voxtral.sh
-
-setup-voice-hooks:
-	@bash scripts/setup-voice-hooks.sh
 
 setup-blackhole:
 	@bash scripts/setup-blackhole.sh
@@ -290,7 +285,7 @@ uninstall:
 	@echo "   ~/.local/share/whisper-cpp/ (whisper models)"
 	@echo "   ~/.cache/huggingface/hub/models--mlx-community--* (Kokoro, Voxtral; shared cache)"
 	@echo "   /Applications/Ava.app and ~/Library/Application Support/ava/config.json"
-	@echo "   Voice hook and MCP entries in ~/.claude/settings.json, if you added them"
+	@echo "   Claude Code hook and MCP entries, if you added them"
 	@echo "   Microphone and Accessibility grants in System Settings"
 
 clean:
