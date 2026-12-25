@@ -13,20 +13,21 @@ read_hook_input
     # Ollama call whose result will never be heard.
     voice_is_muted && exit 0
 
+    # The payload carries the reply itself. The transcript is written
+    # asynchronously and may still end at the previous message when this fires,
+    # so it is only the fallback for a Claude Code without that field.
+    TEXT=$(echo "$HOOK_INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/null)
+
     TRANSCRIPT=$(echo "$HOOK_INPUT" | jq -r '.transcript_path // empty' 2>/dev/null)
-
-    if [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
-        speak_hook_message "Claude finished."
-        exit 0
+    if [ -z "$TEXT" ] && [ -f "$TRANSCRIPT" ]; then
+        # Each content block (text vs tool_use) tends to land as its own assistant
+        # entry in the transcript, so just take the most recent text block in the
+        # window rather than assuming they're grouped under one message.
+        TEXT=$(tail -200 "$TRANSCRIPT" | jq -rs '
+          [.[] | select(.type=="assistant") | (.message.content // [])[]? | select(.type=="text") | .text]
+          | last // empty
+        ' 2>/dev/null)
     fi
-
-    # Each content block (text vs tool_use) tends to land as its own assistant
-    # entry in the transcript, so just take the most recent text block in the
-    # window rather than assuming they're grouped under one message.
-    TEXT=$(tail -200 "$TRANSCRIPT" | jq -rs '
-      [.[] | select(.type=="assistant") | (.message.content // [])[]? | select(.type=="text") | .text]
-      | last // empty
-    ' 2>/dev/null)
 
     if [ -z "$TEXT" ]; then
         speak_hook_message "Claude finished."

@@ -3,6 +3,12 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
+## [Unreleased]
+
+### Fixed
+
+- The Claude Code finish hook could read out the previous reply: it now speaks the one Claude Code passes to it, not the last one in the transcript file.
+
 ## [0.13.0] — 2026-12-25
 
 ### Added
