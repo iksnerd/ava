@@ -47,8 +47,11 @@ func stubCurl(t *testing.T, release string) string {
 	t.Helper()
 	stub := t.TempDir()
 	script := `#!/bin/bash
-out=""; url=""
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+out=""; url=""; write=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -w) write="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+case "$url" in
+https://github.com/*/releases/latest) [ -f "` + release + `/latest-tag" ] && [ -n "$write" ] && { printf '%s' "https://github.com/iksnerd/ava/releases/tag/$(cat "` + release + `/latest-tag")"; exit 0; } ;;
+esac
 src="` + release + `/$(basename "$url")"
 [ -f "$src" ] || { echo "curl: (22) 404 $url" >&2; exit 22; }
 cp "$src" "$out"
@@ -64,6 +67,23 @@ func runInstall(stub, bin string, args ...string) (string, error) {
 	cmd.Env = []string{"HOME=" + filepath.Dir(bin), "PATH=" + stub + ":/usr/bin:/bin:/usr/sbin:/sbin", "AVA_BIN=" + bin}
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// Anonymous GitHub API requests stop after 60 an hour, so the latest version
+// comes from the releases page's redirect, never from api.github.com.
+func TestInstallScriptFindsTheLatestReleaseWithoutTheAPI(t *testing.T) {
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		t.Skip("install.sh only installs on Apple Silicon macOS")
+	}
+	release := fakeRelease(t, "9.9.9")
+	if err := os.WriteFile(filepath.Join(release, "latest-tag"), []byte("v9.9.9"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runInstall(stubCurl(t, release), t.TempDir())
+	if err != nil || !strings.Contains(out, "ava 9.9.9") {
+		t.Fatalf("install of the latest release: %v\n%s", err, out)
+	}
 }
 
 // The README's one-liner runs install.sh through curl on a machine that

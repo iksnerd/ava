@@ -1,7 +1,8 @@
 // Package selfupdate replaces the running ava binary with the latest release.
 //
-// The version comes from GitHub's latest-release API and the archive from that
-// release, never from a mirror: a mirror's checksums.txt can lag a fresh
+// The version comes from where GitHub's releases/latest page redirects, not its
+// API, which stops anonymous callers after 60 requests an hour. The archive comes
+// from that release, never from a mirror: a mirror's checksums.txt can lag a fresh
 // release, and an updater that trusts it reports "up to date" on the day a
 // release ships. The archive is checked against the release's checksums.txt
 // before anything on disk changes, and the binary is replaced by renaming a
@@ -15,7 +16,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	defaultAPIURL       = "https://api.github.com/repos/iksnerd/ava/releases/latest"
+	defaultLatestURL    = "https://github.com/iksnerd/ava/releases/latest"
 	defaultReleasesBase = "https://github.com/iksnerd/ava/releases/download/"
 
 	// maxDownload bounds one response. The archive carries the binary with the
@@ -60,10 +60,10 @@ type Options struct {
 
 	// Source is a base URL that serves checksums.txt and the archives under
 	// their versioned names, to try a build before it is released. When set
-	// the latest-release API is not asked.
+	// the latest release is not looked up.
 	Source string
 
-	APIURL       string // the latest-release endpoint; GitHub's by default
+	LatestURL    string // redirects to the latest release's tag page; GitHub's by default
 	ReleasesBase string // where releases are downloaded from; GitHub's by default
 	Client       *http.Client
 	Out          io.Writer
@@ -141,8 +141,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 }
 
 func (o Options) withDefaults() Options {
-	if o.APIURL == "" {
-		o.APIURL = defaultAPIURL
+	if o.LatestURL == "" {
+		o.LatestURL = defaultLatestURL
 	}
 	if o.ReleasesBase == "" {
 		o.ReleasesBase = defaultReleasesBase
@@ -160,21 +160,36 @@ func (o Options) withDefaults() Options {
 }
 
 func latestVersion(ctx context.Context, opts Options) (string, error) {
-	body, err := fetch(ctx, opts.Client, opts.APIURL)
+	tag, err := latestTag(ctx, opts.Client, opts.LatestURL)
 	if err != nil {
 		return "", fmt.Errorf("look up the latest release: %w", err)
 	}
-	var release struct {
-		TagName string `json:"tag_name"`
-	}
-	if err := json.Unmarshal(body, &release); err != nil {
-		return "", fmt.Errorf("decode the latest release: %w", err)
-	}
-	m := releaseTag.FindStringSubmatch(strings.TrimSpace(release.TagName))
+	m := releaseTag.FindStringSubmatch(tag)
 	if m == nil {
-		return "", fmt.Errorf("the latest release has tag %q, which is not a version", release.TagName)
+		return "", fmt.Errorf("the latest release has tag %q, which is not a version", tag)
 	}
 	return m[1], nil
+}
+
+// latestTag reads the tag from where url redirects, without following it.
+func latestTag(ctx context.Context, client *http.Client, url string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "ava-update")
+	noFollow := *client
+	noFollow.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := noFollow.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	location := resp.Header.Get("Location")
+	if location == "" {
+		return "", fmt.Errorf("HEAD %s: HTTP %d, not a redirect to a release", url, resp.StatusCode)
+	}
+	return path.Base(location), nil
 }
 
 func fetch(ctx context.Context, client *http.Client, url string) ([]byte, error) {

@@ -53,10 +53,11 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
         exit 1
     fi
 elif command -v curl >/dev/null 2>&1; then
-    # `|| TAG=""` so a failed curl reaches the message below instead of
-    # ending the script under set -e.
-    [ -n "$TAG" ] || TAG="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
-        sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)" || TAG=""
+    # Where the latest-release page redirects, not the API, which stops
+    # anonymous callers after 60 requests an hour. `|| true` so a failed curl
+    # reaches the message below instead of ending the script under set -e.
+    [ -n "$TAG" ] || TAG="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" |
+        sed -n 's#.*/releases/tag/##p')" || true
     if [ -z "$TAG" ]; then
         echo "❌ Could not work out the latest tag. Check the network and re-run,"
         echo "   or pass a tag: bash scripts/install.sh vX.Y.Z"

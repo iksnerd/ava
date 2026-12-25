@@ -3,6 +3,12 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
+## [0.14.1] — 2026-12-25
+
+### Fixed
+
+- `ava update` and `install.sh` no longer fail with HTTP 403 after GitHub's limit of 60 anonymous API requests an hour: they find the latest release from the releases page.
+
 ## [0.14.0] — 2026-12-25
 
 ### Added
@@ -676,6 +682,7 @@ failures that used to happen silently now say so.
 Initial release: the `local-whisper` CLI for dictation, with Raycast
 integration.
 
+[0.14.1]: https://github.com/iksnerd/ava/releases/tag/v0.14.1
 [0.14.0]: https://github.com/iksnerd/ava/releases/tag/v0.14.0
 [0.13.1]: https://github.com/iksnerd/ava/releases/tag/v0.13.1
 [0.13.0]: https://github.com/iksnerd/ava/releases/tag/v0.13.0

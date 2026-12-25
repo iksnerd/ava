@@ -81,13 +81,13 @@ func serve(t *testing.T, r *release) (Options, string) {
 	checksums := fmt.Sprintf("%s  %s\n%s  ava_%s_linux_amd64.tar.gz\n", sum(over), name, strings.Repeat("0", 64), ver)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/latest", func(w http.ResponseWriter, req *http.Request) {
+	mux.HandleFunc("/latest", func(w http.ResponseWriter, req *http.Request) {
 		r.hits = append(r.hits, req.URL.Path)
 		if r.apiDown {
 			http.Error(w, "boom", http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprintf(w, `{"tag_name": %q}`, r.tag)
+		http.Redirect(w, req, "/tag/"+r.tag, http.StatusFound)
 	})
 	mux.HandleFunc("/releases/", func(w http.ResponseWriter, req *http.Request) {
 		r.hits = append(r.hits, req.URL.Path)
@@ -114,7 +114,7 @@ func serve(t *testing.T, r *release) (Options, string) {
 		Exe:          exe,
 		GOOS:         "darwin",
 		GOARCH:       "arm64",
-		APIURL:       srv.URL + "/api/latest",
+		LatestURL:    srv.URL + "/latest",
 		ReleasesBase: srv.URL + "/releases/",
 		Client:       srv.Client(),
 		Out:          io.Discard,
@@ -277,7 +277,7 @@ func TestUpdateFailsWhenTheArchiveHasNoAvaBinary(t *testing.T) {
 	r.archive = tarball(t, map[string]string{"README.md": "readme"})
 	r.sumFor = ""
 	opts2, _ := serveArchive(t, r)
-	opts.APIURL, opts.ReleasesBase, opts.Client = opts2.APIURL, opts2.ReleasesBase, opts2.Client
+	opts.LatestURL, opts.ReleasesBase, opts.Client = opts2.LatestURL, opts2.ReleasesBase, opts2.Client
 
 	_, err := Run(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "no ava binary") {
@@ -294,8 +294,8 @@ func serveArchive(t *testing.T, r *release) (Options, string) {
 	ver := strings.TrimPrefix(r.tag, "v")
 	name := fmt.Sprintf("ava_%s_darwin_arm64.tar.gz", ver)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/latest", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"tag_name": %q}`, r.tag)
+	mux.HandleFunc("/latest", func(w http.ResponseWriter, req *http.Request) {
+		http.Redirect(w, req, "/tag/"+r.tag, http.StatusFound)
 	})
 	mux.HandleFunc("/releases/"+r.tag+"/checksums.txt", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "%s  %s\n", sum(r.archive), name)
@@ -303,7 +303,7 @@ func serveArchive(t *testing.T, r *release) (Options, string) {
 	mux.HandleFunc("/releases/"+r.tag+"/"+name, func(w http.ResponseWriter, _ *http.Request) { w.Write(r.archive) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return Options{APIURL: srv.URL + "/api/latest", ReleasesBase: srv.URL + "/releases/", Client: srv.Client()}, srv.URL
+	return Options{LatestURL: srv.URL + "/latest", ReleasesBase: srv.URL + "/releases/", Client: srv.Client()}, srv.URL
 }
 
 func TestUpdateReportsAFailedLookupAndChangesNothing(t *testing.T) {
@@ -323,7 +323,7 @@ func TestUpdateReportsAFailedLookupAndChangesNothing(t *testing.T) {
 func TestSourceOverridesTheReleaseLookup(t *testing.T) {
 	r := &release{tag: "v0.10.0", binary: newBinary}
 	opts, base := serve(t, r)
-	opts.APIURL = "http://127.0.0.1:1/never"
+	opts.LatestURL = "http://127.0.0.1:1/never"
 	opts.Source = base + "/releases/v0.10.0"
 
 	res, err := Run(context.Background(), opts)
