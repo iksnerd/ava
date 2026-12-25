@@ -3,7 +3,7 @@
 Notable changes. Dates are release dates; `v0.1.0` predates this file, so its
 entry is a summary rather than a record kept as it happened.
 
-## [Unreleased]
+## [0.13.0] — 2026-12-25
 
 ### Added
 - **`--model small`** (`small.en`, quantized, about 181 MB), installed with `ava setup-model --model small`. Once it is installed, dictation, `transcribe` and the MCP `transcribe` tool use it unless `--model` says otherwise.
@@ -19,13 +19,17 @@ entry is a summary rather than a record kept as it happened.
 - **`build-app.sh` no longer writes `bin/ava`** in the checkout, and the bundled `ava` is built with `-trimpath`.
 - **The Raycast script `make install-raycast` writes runs `~/.local/bin/ava`,** not the checkout's build, so run `make install-bin` or install a release first.
 
+### Security
+
+- Built with Go 1.26.12, which fixes three standard-library vulnerabilities `ava` could reach over HTTP.
+
 ### Fixed
 
 - Closing the terminal during a dictation now stops sox and removes the recording. Recordings left by a killed `ava` are removed by the next dictation once they are an hour old.
 - A `--context` file that cannot be read, or a context file over whisper's 224-token limit, is now reported instead of passing silently.
 - The menu bar app declares why it needs the microphone and System Events, without which macOS can refuse Dictate and its paste.
 - Dictation is quicker: a short tick replaces the long start sound, 1.2 seconds of quiet (was 2) ends a recording, and ava no longer waits for the closing pop.
-- Dictation waits until it hears a voice before counting the 2 seconds of quiet that end a recording, so a late or slow-starting microphone no longer cuts you off before you speak. The voice threshold is 1% instead of 3%, so quiet speech is heard.
+- Dictation waits until it hears a voice before counting the quiet that ends a recording, so a late or slow-starting microphone no longer cuts you off before you speak. The voice threshold is 1% instead of 3%, so quiet speech is heard.
 - Dictating silence no longer reports "Copied" or replaces the clipboard with a lone "." or `[BLANK_AUDIO]`; it says no speech was detected.
 
 ## [0.12.1] — 2026-11-24
@@ -640,6 +644,7 @@ failures that used to happen silently now say so.
 Initial release: the `local-whisper` CLI for dictation, with Raycast
 integration.
 
+[0.13.0]: https://github.com/iksnerd/ava/releases/tag/v0.13.0
 [0.12.1]: https://github.com/iksnerd/ava/releases/tag/v0.12.1
 [0.12.0]: https://github.com/iksnerd/ava/releases/tag/v0.12.0
 [0.11.0]: https://github.com/iksnerd/ava/releases/tag/v0.11.0
