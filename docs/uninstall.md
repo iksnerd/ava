@@ -10,8 +10,9 @@ What each install path leaves on disk, and how to remove it.
 make uninstall
 ```
 
-From a checkout, this stops the Kokoro server and deletes what only this
-project uses:
+From a checkout, this quits the menu bar app, stops the Kokoro server and
+deletes what only this project uses. It stops with an error, removing nothing,
+if either is still running. It deletes:
 
 - `~/.local/bin/ava`
 - `~/raycast-scripts/whisper-transcribe.sh`
@@ -22,7 +23,9 @@ It leaves the rest to you, because other tools may share it or you may want to
 keep it. It prints the same list as below when it is done.
 
 Without a checkout, delete those paths by hand; stop the server first with
-`ava engine stop`.
+`ava engine stop`. If you installed only the menu bar app, that is
+`/Applications/Ava.app/Contents/Resources/ava engine stop`, run before you
+delete the app.
 
 ## The rest
 
@@ -71,6 +74,9 @@ If you registered the MCP server:
 ```bash
 claude mcp remove -s user ava
 ```
+
+This is the same whether it was registered with `~/.local/bin/ava` or with the
+app's `/Applications/Ava.app/Contents/Resources/ava`.
 
 ### Permissions
 

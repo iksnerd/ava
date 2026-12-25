@@ -33,10 +33,9 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# gh first, when it is signed in: it carries the caller's credentials, which a
-# private repo needs. gh that is installed but never signed in refuses to
-# download even from a public repo, so it falls through to curl, which needs
-# nothing.
+# gh first, when it is signed in. gh that is installed but never signed in
+# refuses to download even from a public repo, so it falls through to curl,
+# which needs nothing.
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     echo "⬇️  Fetching the release with gh..."
     # A release tagged before the GoReleaser job existed carries notes and no
@@ -54,12 +53,13 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
         exit 1
     fi
 elif command -v curl >/dev/null 2>&1; then
+    # `|| TAG=""` so a failed curl reaches the message below instead of
+    # ending the script under set -e.
     [ -n "$TAG" ] || TAG="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
-        sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)"
+        sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)" || TAG=""
     if [ -z "$TAG" ]; then
-        echo "❌ Could not work out the latest tag. If the repo is still private,"
-        echo "   install the GitHub CLI (brew install gh) and re-run — it carries"
-        echo "   your credentials where a plain curl cannot."
+        echo "❌ Could not work out the latest tag. Check the network and re-run,"
+        echo "   or pass a tag: bash scripts/install.sh vX.Y.Z"
         exit 1
     fi
     version="${TAG#v}"
@@ -94,6 +94,10 @@ else
     echo "⚠️  No checksums.txt in the release; installing unverified."
 fi
 
+# An ava already there may have started an engine that is still running.
+is_upgrade=false
+[ -e "$BIN_DIR/ava" ] && is_upgrade=true
+
 tar xzf "$archive" -C "$tmp"
 mkdir -p "$BIN_DIR"
 for binary in ava; do
@@ -105,11 +109,25 @@ for binary in ava; do
     echo "✅ Installed $binary to $BIN_DIR"
 done
 
+if ! version_line="$("$BIN_DIR/ava" --version)"; then
+    echo "❌ $BIN_DIR/ava was installed but does not run."
+    exit 1
+fi
+
 echo ""
+echo "$version_line"
+# The commands printed below have to work as typed, and ~/.local/bin is not on
+# macOS's default PATH.
+ava_cmd="ava"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
-    *)  echo "⚠️  $BIN_DIR is not on your PATH. Add it:"
+    *)  ava_cmd="$(printf '%q' "$BIN_DIR/ava")"
+        echo "⚠️  $BIN_DIR is not on your PATH. To type just \`ava\`, run this and open a new terminal:"
         echo "      echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.zshrc" ;;
 esac
-echo "Next: ava setup"
+if [ "$is_upgrade" = true ]; then
+    echo "If the Kokoro engine is running, restart it:"
+    echo "      $ava_cmd engine stop && $ava_cmd engine start"
+fi
+echo "Next: $ava_cmd setup"
 echo "   Installs sox, whisper-cli, the speech model and the Kokoro TTS engine."

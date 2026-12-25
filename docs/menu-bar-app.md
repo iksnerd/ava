@@ -74,3 +74,25 @@ Test Phrase**, and a natural voice speaks. The first time takes a few seconds wh
 Check: the sentence appears where your cursor was.
 
 To change the voice, speed or volume, see the [app's own README](../AvaMenuBar/README.md).
+
+## Updating the app
+
+1. Quit Ava: click the waveform, then **⋯**, then **Quit**.
+2. Download the new [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg),
+   drag Ava onto Applications and choose **Replace**.
+3. Open Ava. macOS may ask you to confirm it again, as in step 3 above, and to allow its
+   permissions again.
+
+If the natural voice stops working after an update, restart the voice engine (below).
+
+## Using the app's `ava` in Terminal
+
+The app carries its own `ava`, which is not on your `PATH`:
+
+```bash
+/Applications/Ava.app/Contents/Resources/ava engine stop    # stop the voice engine
+/Applications/Ava.app/Contents/Resources/ava engine start   # start it again
+claude mcp add -s user ava -- /Applications/Ava.app/Contents/Resources/ava mcp
+```
+
+The last line gives Claude Code Ava's voice; see [mcp.md](mcp.md).

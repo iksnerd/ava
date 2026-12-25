@@ -263,13 +263,25 @@ install-bin: build setup-model
 	@echo "  export PATH=\"$(INSTALL_BIN_DIR):\$$PATH\""
 # Only what nothing else could be using. The whisper models, the Hugging Face
 # cache (shared with every MLX tool), Ava.app and its config are left alone and
-# listed instead; docs/uninstall.md covers them. --keep-autostart so stopping
-# the server does not rewrite the config the menu bar app may still be using.
+# listed instead; docs/uninstall.md covers them. The app and the engine are
+# stopped first, and nothing is removed while either is still running. The
+# checkout's control script is used so this works with no ava installed, and
+# --keep-autostart so stopping the server does not rewrite the config.
 ENGINE_DIR=$(HOME)/Library/Application Support/ava/engine
+APP_BUNDLE_ID=xyz.iksnerd.ava
+APP_IS_RUNNING=[ -n "$$(lsappinfo find bundleid=$(APP_BUNDLE_ID))" ]
 uninstall:
-	@if [ -x "$(INSTALL_BIN_DIR)/$(BINARY_NAME)" ]; then \
-		"$(INSTALL_BIN_DIR)/$(BINARY_NAME)" engine stop --keep-autostart >/dev/null 2>&1 || true; \
+	@if $(APP_IS_RUNNING); then \
+		echo "Quitting Ava.app..."; \
+		osascript -e 'tell application id "$(APP_BUNDLE_ID)" to quit' || exit 1; \
+		for _ in $$(seq 1 50); do $(APP_IS_RUNNING) || break; sleep 0.1; done; \
+		if $(APP_IS_RUNNING); then echo "❌ Ava.app is still running; quit it and re-run."; exit 1; fi; \
 	fi
+	@bash scripts/mlx-engine-server.sh stop --keep-autostart
+	@status="$$(bash scripts/mlx-engine-server.sh status)" || exit 1; \
+	case "$$status" in *RUNNING*) \
+		echo "$$status"; echo "❌ The engine is still running; stop it and re-run."; exit 1 ;; \
+	esac
 	@for f in "$(INSTALL_BIN_DIR)/$(BINARY_NAME)" \
 		"$(RAYCAST_DIR)/whisper-transcribe.sh" "$(ENGINE_DIR)"; do \
 		if [ -e "$$f" ] || [ -L "$$f" ]; then rm -rf "$$f" && echo "🗑️  Removed $$f"; fi; \

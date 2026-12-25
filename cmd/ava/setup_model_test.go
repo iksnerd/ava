@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -34,7 +35,7 @@ func TestDownloadModelInstallsAVerifiedFile(t *testing.T) {
 	dir := t.TempDir()
 	m, url, _ := fakeModel(t, "model bytes")
 
-	if err := downloadModel(io.Discard, dir, m, url); err != nil {
+	if err := downloadModel(io.Discard, io.Discard, dir, m, url); err != nil {
 		t.Fatalf("downloadModel: %v", err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, m.file))
@@ -43,12 +44,30 @@ func TestDownloadModelInstallsAVerifiedFile(t *testing.T) {
 	}
 }
 
+// 141 to 180 MB with no output looks hung. Progress is not part of a command's
+// result, so it goes to its own writer.
+func TestDownloadModelReportsProgressEveryTenPercent(t *testing.T) {
+	m, url, _ := fakeModel(t, strings.Repeat("x", 1<<20))
+	var out, progress bytes.Buffer
+
+	if err := downloadModel(&out, &progress, t.TempDir(), m, url); err != nil {
+		t.Fatalf("downloadModel: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(progress.String()), "\n")
+	if len(lines) != 10 || !strings.Contains(lines[0], "10%") || !strings.Contains(lines[9], "100%") {
+		t.Errorf("progress = %q, want ten lines from 10%% to 100%%", progress.String())
+	}
+	if strings.Contains(out.String(), "%") {
+		t.Errorf("progress leaked into the command's output: %q", out.String())
+	}
+}
+
 func TestDownloadModelIsIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	m, url, hits := fakeModel(t, "model bytes")
 
 	for i := 0; i < 2; i++ {
-		if err := downloadModel(io.Discard, dir, m, url); err != nil {
+		if err := downloadModel(io.Discard, io.Discard, dir, m, url); err != nil {
 			t.Fatalf("run %d: %v", i+1, err)
 		}
 	}
@@ -64,7 +83,7 @@ func TestDownloadModelReplacesAWrongSizeFile(t *testing.T) {
 	m, url, hits := fakeModel(t, "model bytes")
 	os.WriteFile(filepath.Join(dir, m.file), []byte("mod"), 0644)
 
-	if err := downloadModel(io.Discard, dir, m, url); err != nil {
+	if err := downloadModel(io.Discard, io.Discard, dir, m, url); err != nil {
 		t.Fatalf("downloadModel: %v", err)
 	}
 	if hits.Load() != 1 {
@@ -77,7 +96,7 @@ func TestDownloadModelRejectsAChecksumMismatch(t *testing.T) {
 	m, url, _ := fakeModel(t, "model bytes")
 	m.sha256 = strings.Repeat("0", 64)
 
-	err := downloadModel(io.Discard, dir, m, url)
+	err := downloadModel(io.Discard, io.Discard, dir, m, url)
 	if err == nil || !strings.Contains(err.Error(), "sha256") {
 		t.Fatalf("err = %v, want a sha256 mismatch", err)
 	}
@@ -92,7 +111,7 @@ func TestDownloadModelReportsAnHTTPError(t *testing.T) {
 	defer srv.Close()
 	m := whisperModel{file: "ggml-fake.bin", size: 1, sha256: strings.Repeat("0", 64)}
 
-	err := downloadModel(io.Discard, t.TempDir(), m, srv.URL+"/x")
+	err := downloadModel(io.Discard, io.Discard, t.TempDir(), m, srv.URL+"/x")
 	if err == nil || !strings.Contains(err.Error(), "404") {
 		t.Fatalf("err = %v, want the 404 named", err)
 	}

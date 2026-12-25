@@ -5,7 +5,7 @@ transcription and the MCP server for Claude Code. Each step ends with a check.
 
 ← [Back to the README](../README.md)
 
-Other paths: for the menu bar app with no Terminal, see [the menu bar app](menu-bar-app.md). For
+Other paths: for the menu bar app, see [the menu bar app](menu-bar-app.md). For
 live call transcripts or an Intel Mac, see
 [install from source](install-from-source.md).
 
@@ -61,7 +61,7 @@ mkdir -p ~/.local/bin && mv ava ~/.local/bin/
 ## 4. Install what ava needs
 
 ```bash
-ava setup
+~/.local/bin/ava setup
 ```
 
 This installs `sox`, `whisper-cli` and `uv` through Homebrew, then downloads about 1.7 GB: the

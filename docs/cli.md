@@ -183,7 +183,7 @@ That only matters for a browser download, because macOS attaches
 
 ```bash
 ava setup                 # tools + speech model + Kokoro engine and its model
-ava setup --skip-engine   # dictation only, without most of the ~1.7 GB (the Kokoro engine and model)
+ava setup --skip-engine   # dictation only: no uv, Kokoro engine or model (most of the ~1.7 GB)
 ava setup --no-warmup     # skip the closing warm-up
 ava setup --check         # what is still missing; installs nothing, exits 1 until done
 ava setup --check --json  # {"ok":bool,"missing":[...],"stale_engine":bool}

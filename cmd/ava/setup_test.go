@@ -83,7 +83,7 @@ func TestSetupToolsInstallsUvWithTheOtherTools(t *testing.T) {
 	}
 	testutil.SetPath(t, bin, "/usr/bin", "/bin")
 
-	if err := setupTools(&bytes.Buffer{}); err != nil {
+	if err := setupTools(&bytes.Buffer{}, false); err != nil {
 		t.Fatalf("setupTools: %v", err)
 	}
 	got, _ := os.ReadFile(calls)

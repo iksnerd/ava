@@ -70,7 +70,7 @@ func newSetupModelCmd() *cobra.Command {
 			if err := validateModel(model); err != nil {
 				return err
 			}
-			return installModel(cmd.OutOrStdout(), model)
+			return installModel(cmd.OutOrStdout(), cmd.ErrOrStderr(), model)
 		},
 	}
 	cmd.Flags().StringVar(&model, "model", "base", "Model to download: tiny, base or small")
@@ -82,19 +82,19 @@ func newSetupModelCmd() *cobra.Command {
 }
 
 // installModel installs the named model into ~/.local/share/whisper-cpp.
-func installModel(out io.Writer, name string) error {
+func installModel(out, progress io.Writer, name string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
 	m := whisperModels[name]
-	return downloadModel(out, filepath.Join(home, modelDirRel), m, modelURL(m))
+	return downloadModel(out, progress, filepath.Join(home, modelDirRel), m, modelURL(m))
 }
 
 // downloadModel fetches m from url into dir unless a file of the expected size
 // is already there. Split from installModel so tests can point it at a local
 // server and a fake model.
-func downloadModel(out io.Writer, dir string, m whisperModel, url string) error {
+func downloadModel(out, progress io.Writer, dir string, m whisperModel, url string) error {
 	path := filepath.Join(dir, m.file)
 
 	if info, err := os.Stat(path); err == nil {
@@ -129,7 +129,7 @@ func downloadModel(out io.Writer, dir string, m whisperModel, url string) error 
 	defer os.Remove(tmp.Name())
 
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(tmp, h), resp.Body)
+	n, err := io.Copy(io.MultiWriter(tmp, h, &downloadProgress{out: progress, file: m.file, size: m.size}), resp.Body)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
@@ -145,6 +145,23 @@ func downloadModel(out io.Writer, dir string, m whisperModel, url string) error 
 	}
 	fmt.Fprintf(out, "✅ Model installed (%s, sha256 verified)\n", humanBytes(n))
 	return nil
+}
+
+// downloadProgress counts the bytes written to it and prints one whole line
+// per tenth. No carriage returns: the menu bar app shows the latest line.
+type downloadProgress struct {
+	out                  io.Writer
+	file                 string
+	size, received, step int64
+}
+
+func (p *downloadProgress) Write(b []byte) (int, error) {
+	p.received += int64(len(b))
+	for p.step < 10 && p.received*10 >= p.size*(p.step+1) {
+		p.step++
+		fmt.Fprintf(p.out, "   %s: %d%% of %s\n", p.file, p.step*10, humanBytes(p.size))
+	}
+	return len(b), nil
 }
 
 // modelPresent is setup's rule for skipping the download, shared with `setup

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,7 @@ func newSetupCmd() *cobra.Command {
 		Use:   "setup",
 		Short: "Install the dependencies, model and TTS engine the binary needs",
 		Long: "Installs what ava needs beyond the binary itself:\n" +
-			"  1. sox, whisper-cli and uv, via Homebrew\n" +
+			"  1. sox, whisper-cli and uv (for the engine), via Homebrew\n" +
 			"  2. the whisper.cpp base.en model (~141 MB)\n" +
 			"  3. the Kokoro TTS engine (~1.2 GB of Python)\n" +
 			"  4. the Kokoro model and all its voices (339 MB), so speech needs no\n" +
@@ -43,7 +44,7 @@ func newSetupCmd() *cobra.Command {
 			"About 1.7 GB in all, most of it the engine and its model.\n\n" +
 			"Every step is skipped if it is already done, so re-running is cheap " +
 			"and is how you upgrade the engine bundle after installing a new binary.\n\n" +
-			"Use --skip-engine for dictation only, without steps 3 and 4. --check\n" +
+			"Use --skip-engine for dictation only, without uv or steps 3 and 4. --check\n" +
 			"reports what is missing and installs nothing; it exits non-zero until\n" +
 			"setup is complete, or while an engine older than this ava is running.",
 		Args:          cobra.NoArgs,
@@ -58,10 +59,10 @@ func newSetupCmd() *cobra.Command {
 				return fmt.Errorf("--json goes with --check")
 			}
 
-			if err := setupTools(out); err != nil {
+			if err := setupTools(out, skipEngine); err != nil {
 				return err
 			}
-			if err := installModel(out, "base"); err != nil {
+			if err := installModel(out, cmd.ErrOrStderr(), "base"); err != nil {
 				return err
 			}
 			if skipEngine {
@@ -96,15 +97,24 @@ func newSetupCmd() *cobra.Command {
 	return cmd
 }
 
-// setupTools maps each external binary setup installs to its Homebrew
+// setupToolFormulae maps each external binary setup installs to its Homebrew
 // formula: sox and whisper-cli for dictation, and uv, which the engine step
 // needs to resolve its Python environment.
 var setupToolFormulae = map[string]string{"sox": "sox", "whisper-cli": "whisper-cpp", "uv": "uv"}
 
-// setupTools installs the external binaries in setupToolFormulae.
-func setupTools(out io.Writer) error {
+// neededTools is setupToolFormulae without what only a skipped engine needs.
+func neededTools(skipEngine bool) map[string]string {
+	tools := maps.Clone(setupToolFormulae)
+	if skipEngine {
+		delete(tools, "uv")
+	}
+	return tools
+}
+
+// setupTools installs the missing binaries among neededTools.
+func setupTools(out io.Writer, skipEngine bool) error {
 	missing := map[string]string{} // binary -> brew formula
-	for bin, formula := range setupToolFormulae {
+	for bin, formula := range neededTools(skipEngine) {
 		if _, err := exec.LookPath(bin); err != nil {
 			missing[bin] = formula
 		} else {
@@ -158,7 +168,7 @@ const staleEngineLine = "❌ The running mlx-engine is older than this ava; " +
 // stale engine (see SetupController.swift).
 func checkSetup(out io.Writer, skipEngine, asJSON bool) error {
 	missing := []string{}
-	tools := keysOf(setupToolFormulae)
+	tools := keysOf(neededTools(skipEngine))
 	sort.Strings(tools)
 	for _, bin := range tools {
 		if _, err := exec.LookPath(bin); err != nil {

@@ -40,6 +40,32 @@ func fakeRelease(t *testing.T, version string) string {
 	return dir
 }
 
+// stubCurl returns a directory holding a curl that serves the release from
+// disk, for `curl -fsSL -o <out> <url>`; with no -o it prints nothing and fails
+// like an unreachable API.
+func stubCurl(t *testing.T, release string) string {
+	t.Helper()
+	stub := t.TempDir()
+	script := `#!/bin/bash
+out=""; url=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+src="` + release + `/$(basename "$url")"
+[ -f "$src" ] || { echo "curl: (22) 404 $url" >&2; exit 22; }
+cp "$src" "$out"
+`
+	testutil.WriteExec(t, filepath.Join(stub, "curl"), script)
+	return stub
+}
+
+// runInstall runs install.sh with system dirs only on PATH: no Homebrew, so no
+// gh, like a fresh Mac, and BIN_DIR not on it.
+func runInstall(stub, bin string, args ...string) (string, error) {
+	cmd := exec.Command("bash", append([]string{filepath.Join("..", "..", "scripts", "install.sh")}, args...)...)
+	cmd.Env = []string{"HOME=" + filepath.Dir(bin), "PATH=" + stub + ":/usr/bin:/bin:/usr/sbin:/sbin", "AVA_BIN=" + bin}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
 // The README's one-liner runs install.sh through curl on a machine that
 // may have no gh at all. That path saved the archive as ava.tar.gz, while
 // checksums.txt names the real file, so the check verified nothing and the
@@ -50,29 +76,58 @@ func TestInstallScriptWorksWithCurlAlone(t *testing.T) {
 	}
 	release := fakeRelease(t, "9.9.9")
 
-	// A curl that serves the release from disk: `curl -fsSL -o <out> <url>`.
-	stub := t.TempDir()
-	script := `#!/bin/bash
-out=""; url=""
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
-src="` + release + `/$(basename "$url")"
-[ -f "$src" ] || { echo "curl: (22) 404 $url" >&2; exit 22; }
-cp "$src" "$out"
-`
-	testutil.WriteExec(t, filepath.Join(stub, "curl"), script)
+	stub := stubCurl(t, release)
 
 	bin := t.TempDir()
-	cmd := exec.Command("bash", filepath.Join("..", "..", "scripts", "install.sh"), "v9.9.9")
-	// System dirs only: no Homebrew, so no gh, like a fresh Mac.
-	cmd.Env = []string{"HOME=" + t.TempDir(), "PATH=" + stub + ":/usr/bin:/bin:/usr/sbin:/sbin", "AVA_BIN=" + bin}
-	out, err := cmd.CombinedOutput()
+	out, err := runInstall(stub, bin, "v9.9.9")
 	if err != nil {
 		t.Fatalf("install.sh with curl alone failed: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(filepath.Join(bin, "ava")); err != nil {
 		t.Errorf("ava was not installed:\n%s", out)
 	}
-	if !strings.Contains(string(out), "Checksum verified") {
+	if !strings.Contains(out, "Checksum verified") {
 		t.Errorf("install did not verify the checksum:\n%s", out)
+	}
+}
+
+// ~/.local/bin is not on macOS's default PATH, so a bare `ava setup` would not
+// run. An upgrade must also say the old engine needs a restart.
+func TestInstallScriptNextStepsWorkWhenBinDirIsNotOnPath(t *testing.T) {
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		t.Skip("install.sh only installs on Apple Silicon macOS")
+	}
+	stub := stubCurl(t, fakeRelease(t, "9.9.9"))
+	bin := t.TempDir()
+
+	first, err := runInstall(stub, bin, "v9.9.9")
+	if err != nil {
+		t.Fatalf("install: %v\n%s", err, first)
+	}
+	for _, want := range []string{"Next: " + bin + "/ava setup", "echo 'export PATH=", "open a new terminal", "ava 9.9.9"} {
+		if !strings.Contains(first, want) {
+			t.Errorf("first install does not say %q:\n%s", want, first)
+		}
+	}
+	if strings.Contains(first, "engine stop") {
+		t.Errorf("a first install has no engine to restart:\n%s", first)
+	}
+
+	upgrade, err := runInstall(stub, bin, "v9.9.9")
+	if err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, upgrade)
+	}
+	if want := bin + "/ava engine stop && " + bin + "/ava engine start"; !strings.Contains(upgrade, want) {
+		t.Errorf("upgrade does not say %q:\n%s", want, upgrade)
+	}
+}
+
+func TestInstallScriptExplainsAFailedTagLookup(t *testing.T) {
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		t.Skip("install.sh only installs on Apple Silicon macOS")
+	}
+	out, err := runInstall(stubCurl(t, t.TempDir()), t.TempDir())
+	if err == nil || !strings.Contains(out, "Could not work out the latest tag") {
+		t.Fatalf("err = %v, want the failed lookup explained:\n%s", err, out)
 	}
 }

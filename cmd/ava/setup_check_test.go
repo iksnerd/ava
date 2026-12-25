@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -153,5 +154,24 @@ func TestSetupCheckWithSkipEngineIgnoresTheEngine(t *testing.T) {
 
 	if out, err := r.check(t, "--skip-engine"); err != nil {
 		t.Fatalf("setup --check --skip-engine with dictation ready: %v\n%s", err, out)
+	}
+}
+
+// uv only resolves the engine's Python, so dictation alone must not ask for it.
+func TestSkipEngineDoesNotNeedUv(t *testing.T) {
+	r := newSetupRig(t)
+	r.addModel(t)
+	for _, bin := range []string{"sox", "whisper-cli"} {
+		testutil.WriteExec(t, filepath.Join(r.bin, bin), "#!/bin/sh\nexit 0\n")
+	}
+
+	if out, err := r.check(t, "--skip-engine"); err != nil {
+		t.Fatalf("setup --check --skip-engine without uv: %v\n%s", err, out)
+	}
+	if err := setupTools(io.Discard, true); err != nil {
+		t.Fatalf("setupTools: %v", err)
+	}
+	if calls, _ := os.ReadFile(r.brewCalls); len(calls) > 0 {
+		t.Errorf("dictation-only setup ran brew: %s", calls)
 	}
 }

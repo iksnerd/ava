@@ -9,6 +9,13 @@ client over stdio: Claude Code in any repo, Claude Desktop, or another agent.
 claude mcp add -s user ava -- "$HOME/.local/bin/ava" mcp
 ```
 
+If you installed only the menu bar app (the `.dmg`), there is no `ava` on your
+`PATH`. Use the one inside the app:
+
+```bash
+claude mcp add -s user ava -- /Applications/Ava.app/Contents/Resources/ava mcp
+```
+
 Restart the session afterwards, since MCP servers load at session start. Use an
 absolute path to `ava`: the client's working directory is not this repo.
 

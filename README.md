@@ -12,14 +12,16 @@ Needs an Apple Silicon Mac and [Homebrew](https://brew.sh).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh | bash
-ava setup            # sox, whisper-cli, uv, the speech model and the Kokoro voice (about 1.7 GB)
-ava speak "hello"    # the first run starts the engine, a few seconds
-ava                  # dictate: speak, pause for a second, the text is pasted at your cursor
+~/.local/bin/ava setup   # sox, whisper-cli, uv, the speech model and the Kokoro voice (about 1.7 GB)
+ava speak "hello"        # the first run starts the engine, a few seconds
+ava                      # dictate: speak, pause for a second, the text is pasted at your cursor
 ```
+
+`~/.local/bin` is not on macOS's default `PATH`. To type just `ava`, run the line the installer prints and open a new terminal.
 
 macOS asks for Microphone access (for the app you ran it from) and Accessibility (to paste; `--no-paste` leaves the text on the clipboard). `ava setup --skip-engine` installs dictation only.
 
-Prefer no Terminal? Download [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg), drag it to Applications, and click **Set up Ava** in the menu bar. It is unsigned, so macOS asks you to confirm once. The menu bar steps are in [The menu bar app](docs/menu-bar-app.md), a pinned version in [Getting started](docs/getting-started.md), and building from source in [Install from source](docs/install-from-source.md).
+Prefer the menu bar app? Download [`Ava.dmg`](https://github.com/iksnerd/ava/releases/latest/download/Ava.dmg), drag it to Applications, and click **Set up Ava** in the menu bar. It is unsigned, so macOS asks you to confirm once. The menu bar steps are in [The menu bar app](docs/menu-bar-app.md), a pinned version in [Getting started](docs/getting-started.md), and building from source in [Install from source](docs/install-from-source.md).
 
 ## What it does
 

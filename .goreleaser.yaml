@@ -90,14 +90,14 @@ release:
 
     ```bash
     curl -fsSL https://raw.githubusercontent.com/iksnerd/ava/main/scripts/install.sh | bash
-    ava setup
+    ~/.local/bin/ava setup
     ```
 
     `install.sh` verifies the checksum and installs `ava` to
     `~/.local/bin`. `setup` then installs sox, whisper-cli, uv, the speech
     model, and the Kokoro TTS engine with its model.
 
-    **`Ava.dmg`** is the menu bar app, for installing without Terminal: drag
+    **`Ava.dmg`** is the menu bar app: drag
     it to Applications, open it, and when macOS says it cannot verify it, use
     System Settings → Privacy & Security → **Open Anyway**. Its **Set up Ava**
     button installs the rest; only Homebrew has to be there first.
